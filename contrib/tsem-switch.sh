@@ -1,6 +1,7 @@
 #!/bin/sh
 # tsem-switch-hook v2 (marker: install/uninstall recognise this file as the tsem hook)
-# GL.iNet hardware-switch hook for tsem. Thin wrapper: the ONLY thing it does is
+# GL.iNet hardware-switch hook for tsem. Positions: ON = EXIT, OFF = SPLIT. The switch ALWAYS wins: a move sets EXIT or SPLIT at once, from any
+# mode (also DIRECT and BLOCKED). Thin wrapper: the ONLY thing it does is
 # call the central controller (`tsem set ... --source hw --no-wait`). No firewall, no tailscale.
 #
 # Calling convention (community-documented, NOT confirmed by GL.iNet): the firmware's switch handler runs the
@@ -23,8 +24,8 @@ if [ -r "$MODE_FILE" ] && [ "$(head -n 1 "$MODE_FILE" 2>/dev/null)" = trace ]; t
 fi
 
 case $arg in
-on | ON | 1 | true | german) mode=german ;;
-off | OFF | 0 | false | direct) mode=direct ;;
+on | ON | 1 | true | german | exit) mode=german ;;
+off | OFF | 0 | false | split | direct) mode=split ;;
 *)
 	logger -t tsem-hook "ignored unknown switch argument '$arg'"
 	exit 0

@@ -198,13 +198,14 @@ footer p{max-width:760px;margin:6px auto}
 
 <section id="modes">
   <div class="wrap">
-    <h2 class="rv"><span class="en">Three modes. No fourth.</span><span class="de">Drei Modi. Kein vierter.</span></h2>
+    <h2 class="rv"><span class="en">Four modes. No fifth.</span><span class="de">Vier Modi. Kein fünfter.</span></h2>
     <p class="sub rv en">Switch between them in the interface above, or use the demo controls to see what happens when an exit node fails.</p>
     <p class="sub rv de">Wechsle in der Oberfläche oben zwischen ihnen, oder nutze die Demo-Leiste, um zu sehen, was bei einem Ausfall passiert.</p>
-    <div class="grid g3">
-      <div class="card rv"><div class="ico" style="color:var(--accent)">🌐</div><h3>DIRECT</h3><p class="en">Normal internet through your own connection. Nothing is rerouted. The kill switch is off.</p><p class="de">Normales Internet über deinen eigenen Anschluss. Nichts wird umgeleitet. Der Kill-Switch ist aus.</p></div>
+    <div class="grid g2">
+      <div class="card rv"><div class="ico" style="color:var(--accent)">🌐</div><h3>DIRECT</h3><p class="en">Protection off: the router and every other device use your own connection. Devices on the split list stay blocked, they never go direct.</p><p class="de">Schutz aus: Router und alle anderen Geräte nutzen deinen eigenen Anschluss. Geräte der Split-Liste bleiben gesperrt, sie gehen nie direkt.</p></div>
+      <div class="card rv"><div class="ico" style="color:var(--accent)">🔀</div><h3>SPLIT</h3><p class="en">Only the devices on your list use the exit node (with kill switch and failover). Everything else goes direct.</p><p class="de">Nur die Geräte deiner Liste nutzen den Exit-Node (mit Kill-Switch und Failover). Alles andere geht direkt.</p></div>
       <div class="card rv"><div class="ico" style="color:var(--good)">🛡️</div><h3>EXIT</h3><p class="en">All LAN traffic and the router's own traffic leave through your exit node. If it fails, the backup takes over.</p><p class="de">Der gesamte LAN-Verkehr und der des Routers geht über deinen Exit-Node. Fällt er aus, übernimmt der Ersatz.</p></div>
-      <div class="card rv"><div class="ico" style="color:var(--bad)">⛔</div><h3>BLOCKED</h3><p class="en">No usable exit node: nothing leaves, not even from the router. It never falls back to the open internet.</p><p class="de">Kein nutzbarer Exit-Node: nichts verlässt das Netz, auch nicht vom Router. Kein Rückfall ins offene Internet.</p></div>
+      <div class="card rv"><div class="ico" style="color:var(--bad)">⛔</div><h3>BLOCKED</h3><p class="en">Nothing leaves for any device, not even from the router. This is also what happens when no exit node is usable. It never falls back to the open internet.</p><p class="de">Kein Gerät kommt hinaus, auch der Router nicht. Das passiert auch, wenn kein Exit-Node nutzbar ist. Kein Rückfall ins offene Internet.</p></div>
     </div>
   </div>
 </section>
@@ -220,7 +221,7 @@ footer p{max-width:760px;margin:6px auto}
       <div class="card rv"><div class="ico">⏱️</div><h3 class="en">Guard before the network</h3><h3 class="de">Sperre vor dem Netzwerk</h3><p class="en">The saved mode is applied at boot before the network comes up, so a reboot is not a leak window.</p><p class="de">Der gespeicherte Modus gilt schon beim Start, bevor das Netzwerk hochkommt. Ein Neustart ist kein Zeitfenster für Lecks.</p></div>
       <div class="card rv"><div class="ico">🧪</div><h3 class="en">Proof, not assumption</h3><h3 class="de">Nachweis statt Annahme</h3><p class="en">An exit node counts as usable only after real traffic through it works. "Reachable" is not enough.</p><p class="de">Ein Exit-Node gilt erst als nutzbar, wenn echter Verkehr darüber funktioniert. „Erreichbar" reicht nicht.</p></div>
       <div class="card rv"><div class="ico">🔧</div><h3 class="en">Survives firmware updates</h3><h3 class="de">Übersteht Firmware-Updates</h3><p class="en">TSEM restores itself after a GL.iNet firmware upgrade and reinstalls the packages the upgrade removed.</p><p class="de">TSEM stellt sich nach einem GL.iNet-Firmware-Update selbst wieder her und installiert entfernte Pakete nach.</p></div>
-      <div class="card rv"><div class="ico">🖥️</div><h3 class="en">Many ways to control it</h3><h3 class="de">Viele Wege zur Steuerung</h3><p class="en">GL.iNet web UI, LuCI, command line, Home Assistant, and the hardware switch where your router has one.</p><p class="de">GL.iNet-Oberfläche, LuCI, Kommandozeile, Home Assistant und der Hardware-Schalter, wo dein Router einen hat.</p></div>
+      <div class="card rv"><div class="ico">🖥️</div><h3 class="en">Many ways to control it</h3><h3 class="de">Viele Wege zur Steuerung</h3><p class="en">GL.iNet web UI, LuCI, command line, Home Assistant, and the hardware switch where your router has one: ON = EXIT, OFF = SPLIT, and the switch always wins.</p><p class="de">GL.iNet-Oberfläche, LuCI, Kommandozeile, Home Assistant und der Hardware-Schalter, wo dein Router einen hat: AN = EXIT, AUS = SPLIT, und der Schalter gewinnt immer.</p></div>
     </div>
   </div>
 </section>

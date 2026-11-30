@@ -127,9 +127,87 @@ write_reply() { # requested rc output
 	printf '{"ok":%s,"requested":"%s","rc":%s,"message":"%s","status":%s}\n' "$_ok" "$1" "$2" "$(printf '%s' "$3" | tail -n 3 | jesc)" "$(status_json)"
 }
 
+do_profile_list() {
+	_j=$("$TSEM_BIN" profile list --json 2>/dev/null)
+	case $_j in '{'*'}') printf '{"ok":true,"result":%s}
+' "$_j" ;; *) reply_err backend "the profiles could not be read" ;; esac
+}
+do_profile_use() {
+	_n=$(arg name)
+	case $_n in '' | -* | *[!A-Za-z0-9_-]*) reply_err invalid_argument "name: 1 to 20 letters, digits, - or _" ;; esac
+	[ ${#_n} -le 20 ] || reply_err invalid_argument "name: 1 to 20 letters, digits, - or _"
+	if [ "$(arg force)" = 1 ] || [ "$(arg force)" = true ]; then _o=$("$TSEM_BIN" profile use "$_n" --force 2>&1); else _o=$("$TSEM_BIN" profile use "$_n" 2>&1); fi
+	write_reply profile_use $? "$_o"
+}
+
+do_profile_save() {
+	_n=$(arg name)
+	case $_n in '' | -* | *[!A-Za-z0-9_-]*) reply_err invalid_argument "name: 1 to 20 letters, digits, - or _" ;; esac
+	[ ${#_n} -le 20 ] || reply_err invalid_argument "name: 1 to 20 letters, digits, - or _"
+	_o=$("$TSEM_BIN" profile save "$_n" 2>&1)
+	write_reply profile_save $? "$_o"
+}
+do_profile_delete() {
+	_n=$(arg name)
+	case $_n in '' | -* | *[!A-Za-z0-9_-]*) reply_err invalid_argument "name: 1 to 20 letters, digits, - or _" ;; esac
+	[ ${#_n} -le 20 ] || reply_err invalid_argument "name: 1 to 20 letters, digits, - or _"
+	_o=$("$TSEM_BIN" profile delete "$_n" 2>&1)
+	write_reply profile_delete $? "$_o"
+}
+# serve mode: switching it ON leaves the exit mode (the router itself becomes DIRECT), so it needs the same confirmation as DIRECT
+do_serve_set() {
+	_e=$(arg enable)
+	case $_e in 1 | true) _e=on ;; 0 | false) _e=off ;; *) reply_err invalid_argument "enable must be true or false" ;; esac
+	if [ "$_e" = on ]; then
+		[ "$(arg confirm)" = 1 ] || [ "$(arg confirm)" = true ] ||
+			reply_err confirmation_required "serving leaves the exit mode (the router itself becomes DIRECT); send confirm=true"
+	fi
+	_o=$("$TSEM_BIN" serve "$_e" 2>&1)
+	write_reply "serve_$_e" $? "$_o"
+}
+
+# split mode: the devices of the network (DHCP leases and the neighbour table of the LAN bridges: br-lan, br-guest; the uplink side is not a device of this network) with a flag for those on the list. Names come from the leases;
+# a listed device that is not seen right now is still shown (nothing is lost when a phone sleeps).
+do_devices() {
+	_lf=${TSEM_DHCP_LEASES:-/tmp/dhcp.leases}; [ -r "$_lf" ] || _lf=/dev/null
+	_af=${TSEM_ARP_FILE:-/proc/net/arp}; [ -r "$_af" ] || _af=/dev/null
+	_nf=${TSEM_DEVICES_FILE:-$(dirname "${TSEM_CONF:-/etc/tsem/tsem.conf}")/devices.conf}; [ -r "$_nf" ] || _nf=/dev/null
+	_ls=$("$TSEM_BIN" device list 2>/dev/null | tr '\n' ' ')
+	_dj=$(awk -v listed="$_ls" -v lf="$_lf" -v nf="$_nf" '
+		function lab1(s) { gsub(/["\\]/, "", s); return substr(s, 1, 40) }
+		function clean(s) { gsub(/[^A-Za-z0-9._-]/, "", s); return substr(s, 1, 40) }
+		BEGIN { n = split(listed, L, " "); for (i = 1; i <= n; i++) { isl[tolower(L[i])] = 1; seen[tolower(L[i])] = 1 } }
+		FILENAME == nf { i = index($0, "="); if (i == 17 && substr($0, 1, 4) == "DEV_") { k = tolower(substr($0, 5, 12)); if (k ~ /^[0-9a-f]+$/) lab[substr(k,1,2) ":" substr(k,3,2) ":" substr(k,5,2) ":" substr(k,7,2) ":" substr(k,9,2) ":" substr(k,11,2)] = lab1(substr($0, i + 1)) } next }
+		FILENAME == lf && NF >= 4 { m = tolower($2); if (m ~ /^([0-9a-f][0-9a-f]:){5}[0-9a-f][0-9a-f]$/) { seen[m] = 1; ip[m] = $3; nm[m] = ($4 == "*" ? "" : $4) } }
+		FILENAME != lf && $6 ~ /^br/ && $4 ~ /^([0-9a-fA-F][0-9a-fA-F]:){5}[0-9a-fA-F][0-9a-fA-F]$/ && $3 != "0x0" { m = tolower($4); on[m] = 1; seen[m] = 1; if (!(m in ip)) ip[m] = $1 }
+		END {
+			first = 1
+			for (m in seen) {
+				printf "%s{\"mac\":\"%s\",\"name\":\"%s\",\"label\":\"%s\",\"ip\":\"%s\",\"online\":%s,\"listed\":%s}", (first ? "" : ","), m, clean(nm[m]), lab[m], clean(ip[m]), (m in on ? "true" : "false"), (m in isl ? "true" : "false")
+				first = 0
+			}
+		}' "$_nf" "$_lf" "$_af" 2>/dev/null)
+	printf '{"ok":true,"result":{"devices":[%s],"max":16}}\n' "$_dj"
+}
+do_device_set() {
+	_mac=$(arg mac)
+	case $_mac in [0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) ;; *) reply_err invalid_argument "mac: aa:bb:cc:dd:ee:ff" ;; esac
+	_e=$(arg enable)
+	case $_e in 1 | true) _e=add ;; 0 | false) _e=remove ;; *) reply_err invalid_argument "enable must be true or false" ;; esac
+	_o=$("$TSEM_BIN" device "$_e" "$_mac" 2>&1)
+	write_reply "device_$_e" $? "$_o"
+}
+
+do_device_name() {
+	_mac=$(arg mac)
+	case $_mac in [0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) ;; *) reply_err invalid_argument "mac: aa:bb:cc:dd:ee:ff" ;; esac
+	_o=$("$TSEM_BIN" device name "$_mac" "$(arg name)" 2>&1)
+	write_reply "device_name" $? "$_o"
+}
+
 do_set_mode() {
 	_m=$(arg mode)
-	case $_m in german | direct | blocked) ;; *) reply_err invalid_argument "mode must be german, direct or blocked" ;; esac
+	case $_m in german | direct | blocked | split) ;; *) reply_err invalid_argument "mode must be german, direct, split or blocked" ;; esac
 	src_arg
 	if [ "$_m" = direct ]; then
 		[ "$(arg confirm)" = 1 ] || [ "$(arg confirm)" = true ] ||
@@ -236,7 +314,7 @@ do_config_set() {
 case ${1:-} in
 list)
 	cat <<'JSON'
-{"status":{},"config_get":{},"nodes":{},"subnets":{},"egress":{},"leaktest":{},"report":{"days":"string"},"events":{},"diag":{},
+{"status":{},"config_get":{},"nodes":{},"subnets":{},"egress":{},"leaktest":{},"report":{"days":"string"},"profile_list":{},"profile_use":{"name":"string","force":true},"profile_save":{"name":"string"},"profile_delete":{"name":"string"},"serve_set":{"enable":true,"confirm":true},"devices":{},"device_set":{"mac":"string","enable":true},"device_name":{"mac":"string","name":"string"},"events":{},"diag":{},
 "set_mode":{"mode":"string","source":"string","confirm":true,"duration":"string"},
 "set_failover":{"mode":"string","source":"string"},
 "failover_now":{},"notify_get":{},"notify_test":{},
@@ -258,6 +336,14 @@ call)
 	report) do_report ;;
 	events) do_events ;;
 	diag) do_diag ;;
+	profile_list) do_profile_list ;;
+	profile_use) do_profile_use ;;
+	profile_save) do_profile_save ;;
+	profile_delete) do_profile_delete ;;
+	serve_set) do_serve_set ;;
+	devices) do_devices ;;
+	device_set) do_device_set ;;
+	device_name) do_device_name ;;
 	set_mode) do_set_mode ;;
 	set_failover) do_set_failover ;;
 	failover_now) do_failover_now ;;

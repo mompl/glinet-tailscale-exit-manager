@@ -32,14 +32,21 @@ controller (`tsem set ... --source hw`). Nothing else changes modes, firewall ru
 | `nodes` | read | – | exit-capable tailnet peers with `online`, `exit_option`, `role` |
 | `events` | read | – | recent `tsem` log lines |
 | `diag` | read | – | `tsem diag` text (lines) |
-| `set_mode` | write | `{"mode":"german\|direct","source":"gui\|ha\|api","confirm":true}` | `requested`, `rc`, `message`, `status` **read after the change** |
+| `set_mode` | write | `{"mode":"german\|direct\|split\|blocked","source":"gui\|ha\|api","confirm":true}` | `requested`, `rc`, `message`, `status` **read after the change** |
+| `profile_list` | read | – | `{"ok":true,"result":{"profiles":[{"name","nodes","label","active"}],"max":8,"active":"name"}}` (v1.3) |
+| `profile_save` / `profile_delete` | write | `{"name":"home"}` | like `set_mode`; saves the current exit nodes under that name / deletes the profile |
+| `serve_set` | write | `{"enable":true,"confirm":true}` (`confirm` only to switch on: it leaves the exit mode) | like `set_mode`; serve mode, see `docs/rc/serve.md` |
+| `devices` | read | `{}` | `result.devices[]` = `{mac,name,ip,online,listed}` (DHCP leases and the neighbour table, plus every listed device), `result.max` |
+| `device_name` | write | `{"mac":"aa:bb:cc:dd:ee:ff","name":"Fire Stick"}` (1 to 40 characters, none of `" \ $ ` = |`; an empty name removes it) | like `set_mode`; the name is only a label (stored in `/etc/tsem/devices.conf`, kept by updates and `tsem backup`), `devices` returns it as `label` |
+| `device_set` | write | `{"mac":"aa:bb:cc:dd:ee:ff","enable":true}` | like `set_mode`; puts a device on / takes it off the split list, re-applies the rules and flushes the device's connections |
+| `profile_use` | write | `{"name":"home","force":true}` (`name`: 1 to 20 letters, digits, `-`, `_`; `force` only to accept a switch to nodes that cannot be used now) | like `set_mode`; the guard is never touched |
 | `set_failover` | write | `{"mode":"auto\|off","source":…}` | same |
 | `failover_now` | write | – | same; `code:"refused"` if the other node is not usable |
 | `config_set` | write | any of `primary, primary_name, secondary, secondary_name, auto_return` | `config` + `status` |
 
 Rules:
 
-* `direct` needs `"confirm":true` (it switches the kill switch off). Without it: `code:"confirmation_required"`,
+* `direct` needs `"confirm":true` (it turns the protection off for everybody except the devices on the split list, which stay blocked). Without it: `code:"confirmation_required"`,
   nothing changes. There is **no automatic transition from german/blocked to direct** anywhere.
 * A reply to a change always carries the status read **afterwards**. Clients show *requested* and *reached*
   separately: `german` is only reached when `state` is `PRIMARY_ACTIVE`/`SECONDARY_ACTIVE`.
@@ -48,7 +55,7 @@ Rules:
   (`tsem config set` validates, writes atomically, keeps a `.bak`, and resets the node verification **without**
   ever opening the guard).
 * Every change is logged by the controller with its source (`set german requested by source=gui …`), the API
-  adds no second log. `source` values are limited to `gui`, `ha`, `api`; `hw` is reserved for the switch hook.
+  adds no second log. `source` values are limited to `gui`, `ha`, `api`; `hw` is reserved for the switch hook (the hardware switch always wins: ON = EXIT, OFF = SPLIT, from any mode).
 * Concurrent changes are serialized by the controller's lock; the last writer wins and the intent file is never
   half written.
 

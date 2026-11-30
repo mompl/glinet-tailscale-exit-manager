@@ -51,7 +51,7 @@ sh install.sh --yes --enable --replace-gl-hook --initial-mode german   # backs u
 /etc/init.d/tsem start
 tsem status && tsem selftest
 ```
-Stopping the service never opens the guard. The hardware switch then calls `tsem set german|direct` (the prototype is no longer a second controller;
+Stopping the service never opens the guard. The hardware switch then calls `tsem set german|split` (before 1.3: `german|direct`) (the prototype is no longer a second controller;
 `/etc/gl-switch.d/tailscale-de.sh` is replaced and the original is kept under `/etc/tsem/backup/<stamp>/`).
 
 ## Rollback

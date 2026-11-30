@@ -3,7 +3,7 @@
 #
 # Intent file (never sourced; parsed key by key):
 #   v=1
-#   mode=direct|german|blocked
+#   mode=direct|german|blocked|split   (split: only the devices on TSEM_SPLIT_MACS use the exit node, everything else is direct)
 #   failover=auto|off
 #   seq=<monotonic counter>
 #   ts=<unix time>
@@ -54,7 +54,7 @@ intent_read() {
 		esac
 	done <"$_ir_f"
 	[ "$_ir_v" = 1 ] || { I_WHY=version; return 2; }
-	case $_ir_mode in direct | german | blocked) ;; *) I_WHY=mode; return 2 ;; esac
+	case $_ir_mode in direct | german | blocked | split) ;; *) I_WHY=mode; return 2 ;; esac
 	case $_ir_fo in auto | off) ;; *) I_WHY=failover; return 2 ;; esac
 	is_uint "$_ir_seq" && is_epoch "$_ir_ts" || { I_WHY=seq-ts; return 2; }
 	case $_ir_src in '' | *[!a-z0-9_-]*) I_WHY=source; return 2 ;; esac
@@ -86,3 +86,7 @@ source=$3"
 	rm -f "$_iw_tmp"
 	return 1
 }
+
+# intent_mode_peek: the mode of a valid intent, empty otherwise. Has no side effects (runs in a subshell), so a backend can ask "is this the split mode?"
+# without disturbing the I_* variables of its caller.
+intent_mode_peek() { ( intent_read >/dev/null 2>&1 && printf '%s' "$I_MODE" ); }

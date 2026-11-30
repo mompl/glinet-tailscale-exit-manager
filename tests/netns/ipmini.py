@@ -161,8 +161,8 @@ def rule_show(fam):
             parts.append("to " + socket.inet_ntop(fam, a[1]) + "/%d" % h[1])
         if 3 in a:
             parts.append("iif " + a[3].rstrip(b"\0").decode())
-        if 10 in a:
-            m = struct.unpack("I", a[10])[0]
+        if 10 in a or 16 in a:  # a mark of 0 (with a mask) is stored without FRA_FWMARK
+            m = struct.unpack("I", a[10])[0] if 10 in a else 0
             mk = struct.unpack("I", a[16])[0] if 16 in a else 0xFFFFFFFF
             parts.append("fwmark 0x%x/0x%x" % (m, mk) if mk != 0xFFFFFFFF else "fwmark 0x%x" % m)
         act = h[7]

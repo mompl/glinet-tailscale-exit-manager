@@ -41,7 +41,7 @@ writes = set(acl["tsem-write"]["write"]["ubus"]["tsem"])
 assert reads.isdisjoint(writes)
 assert set(acl["tsem-write"]["read"]["ubus"]["tsem"]) == reads
 assert reads | writes == set(lst), (reads | writes, set(lst))
-assert writes == {"set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test"}
+assert writes == {"set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test", "profile_use", "profile_save", "profile_delete", "serve_set", "device_set", "device_name"}
 # no wildcard / unauthenticated grants anywhere
 raw = open(root + "/src/usr/share/rpcd/acl.d/tsem.json").read()
 assert '"*"' not in raw and "unauthenticated" not in raw
@@ -482,4 +482,132 @@ test_api_report_returns_the_numbers_for_the_period() {
 	assert_eq blocked 1000 "$(printf '%s' "$_r" | jget result.seconds.blocked)"
 	assert_eq refused false "$(api report '{"days":500}' | jget ok)"
 	assert_eq refused2 false "$(api report '{"days":"x;y"}' | jget ok)"
+}
+
+test_api_profiles_list_and_use() {
+	_api_setup
+	tsem config set TSEM_NODES="$P1 $P2" TSEM_NODE_NAMES="de-a de-b" TSEM_MODE_LABEL=Germany >/dev/null 2>&1
+	tsem profile save home >/dev/null 2>&1
+	tsem config set TSEM_NODES="100.64.0.20" TSEM_NODE_NAMES="id-a" TSEM_MODE_LABEL=Indonesia >/dev/null 2>&1
+	tsem profile save travel >/dev/null 2>&1
+	_r=$(api profile_list)
+	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
+	assert_eq active travel "$(printf '%s' "$_r" | jget result.active)"
+	assert_eq max 8 "$(printf '%s' "$_r" | jget result.max)"
+	_u=$(api profile_use '{"name":"home"}')
+	assert_eq ok true "$(printf '%s' "$_u" | jget ok)"
+	assert_eq now home "$(api profile_list | jget result.active)"
+	assert_eq label Germany "$(tsem config get --json | jget mode_label)"
+}
+
+test_api_profile_use_validates_the_name_and_reports_a_refusal() {
+	_api_setup
+	tsem config set TSEM_NODES="$P1" TSEM_NODE_NAMES="de-a" >/dev/null 2>&1
+	tsem profile save home >/dev/null 2>&1
+	for _n in '' '-x' 'a b' 'x;y' '$(id)' 'abcdefghijklmnopqrstu'; do
+		assert_eq "bad:$_n" false "$(api profile_use "{\"name\":\"$_n\"}" | jget ok)"
+	done
+	assert_eq unknown false "$(api profile_use '{"name":"nope"}' | jget ok)"
+}
+
+test_api_serve_set_needs_confirmation_and_reports_the_state() {
+	_api_setup
+	tsem set direct --no-wait >/dev/null 2>&1; tk 2
+	assert_eq noconf false "$(api serve_set '{"enable":true}' | jget ok)"
+	assert_eq nothing off "$(tsem status --json | jget serve)"
+	_r=$(api serve_set '{"enable":true,"confirm":true}')
+	assert_eq on true "$(printf '%s' "$_r" | jget ok)"
+	assert_eq status on "$(printf '%s' "$_r" | jget status.serve)"
+	_r=$(api serve_set '{"enable":false}')
+	assert_eq off true "$(printf '%s' "$_r" | jget ok)"
+	assert_eq status off "$(printf '%s' "$_r" | jget status.serve)"
+	assert_eq bad false "$(api serve_set '{"enable":"maybe"}' | jget ok)"
+}
+
+test_api_profile_save_and_delete() {
+	_api_setup
+	tsem config set TSEM_NODES="$P1 $P2" TSEM_NODE_NAMES="de-a de-b" TSEM_MODE_LABEL=Germany >/dev/null 2>&1
+	assert_eq save true "$(api profile_save '{"name":"home"}' | jget ok)"
+	assert_eq listed home "$(api profile_list | jget result.active)"
+	for _n in '' '-x' 'a b' 'x;y' 'abcdefghijklmnopqrstu'; do
+		assert_eq "bad:$_n" false "$(api profile_save "{\"name\":\"$_n\"}" | jget ok)"
+	done
+	assert_eq del true "$(api profile_delete '{"name":"home"}' | jget ok)"
+	assert_eq gone "" "$(api profile_list | jget result.active)"
+	assert_eq unknown false "$(api profile_delete '{"name":"nope"}' | jget ok)"
+}
+
+test_api_devices_lists_the_network_and_marks_the_split_list() {
+	_api_setup
+	printf '1790000000 aa:bb:cc:00:00:01 10.20.0.50 phone-chris 01:aa\n1790000001 AA:BB:CC:00:00:02 10.20.0.51 * 01:bb\n' >"$T/leases"
+	printf 'IP address       HW type     Flags       HW address            Mask     Device\n10.20.0.50       0x1         0x2         aa:bb:cc:00:00:01     *        br-lan\n10.20.0.99       0x1         0x2         aa:bb:cc:00:00:99     *        br-lan\n10.20.0.77       0x1         0x0         aa:bb:cc:00:00:77     *        br-lan\n192.168.1.1      0x1         0x2         aa:bb:cc:00:00:88     *        apclix0\n' >"$T/arp"
+	export TSEM_DHCP_LEASES="$T/leases" TSEM_ARP_FILE="$T/arp"
+	tsem device add aa:bb:cc:00:00:02 >/dev/null 2>&1
+	tsem device add aa:bb:cc:00:00:55 >/dev/null 2>&1
+	_r=$(api devices)
+	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
+	assert_eq max 16 "$(printf '%s' "$_r" | jget result.max)"
+	_d=$(printf '%s' "$_r" | jget result.devices)
+	assert_contains lease "'mac': 'aa:bb:cc:00:00:01', 'name': 'phone-chris', 'label': '', 'ip': '10.20.0.50', 'online': True, 'listed': False" "$_d"
+	assert_contains listed "'mac': 'aa:bb:cc:00:00:02', 'name': '', 'label': '', 'ip': '10.20.0.51', 'online': False, 'listed': True" "$_d"
+	assert_contains arp_only "'mac': 'aa:bb:cc:00:00:99', 'name': '', 'label': '', 'ip': '10.20.0.99', 'online': True, 'listed': False" "$_d"
+	assert_contains unseen_listed "'mac': 'aa:bb:cc:00:00:55', 'name': '', 'label': '', 'ip': '', 'online': False, 'listed': True" "$_d"
+	case $_d in *aa:bb:cc:00:00:88*) fail "a neighbour of the uplink side must not be listed" ;; esac
+	case $_d in *aa:bb:cc:00:00:77*) fail "an incomplete neighbour entry (flags 0x0) must not be listed" ;; esac
+	unset TSEM_DHCP_LEASES TSEM_ARP_FILE
+}
+
+test_api_devices_without_any_source_is_an_empty_list() {
+	_api_setup
+	export TSEM_DHCP_LEASES="$T/none" TSEM_ARP_FILE="$T/none2"
+	_r=$(api devices)
+	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
+	assert_eq empty "[]" "$(printf '%s' "$_r" | jget result.devices)"
+	unset TSEM_DHCP_LEASES TSEM_ARP_FILE
+}
+
+test_api_device_set_adds_and_removes_and_validates() {
+	_api_setup
+	assert_eq add true "$(api device_set '{"mac":"AA:BB:CC:00:00:01","enable":true}' | jget ok)"
+	assert_eq listed aa:bb:cc:00:00:01 "$(tsem device list)"
+	assert_eq remove true "$(api device_set '{"mac":"aa:bb:cc:00:00:01","enable":false}' | jget ok)"
+	assert_eq gone "" "$(tsem device list)"
+	for _m in '' 'zz:bb:cc:00:00:01' 'aa:bb' 'aa:bb:cc:00:00:01;id' '01:00:5e:00:00:01'; do
+		assert_eq "bad:$_m" false "$(api device_set "{\"mac\":\"$_m\",\"enable\":true}" | jget ok)"
+	done
+	assert_eq noenable false "$(api device_set '{"mac":"aa:bb:cc:00:00:01"}' | jget ok)"
+}
+
+test_api_set_mode_accepts_split() {
+	_api_setup
+	_r=$(api set_mode '{"mode":"split","source":"gui"}')
+	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
+	assert_eq mode split "$(printf '%s' "$_r" | jget status.mode)"
+	assert_eq scope split "$(printf '%s' "$_r" | jget status.scope)"
+}
+
+test_api_device_name_sets_shows_and_clears_a_label() {
+	_api_setup
+	printf '1790000000 aa:bb:cc:00:00:01 10.20.0.50 phone-chris 01:aa\n' >"$T/leases"
+	printf 'IP address       HW type     Flags       HW address            Mask     Device\n' >"$T/arp"
+	_dvf=$(dirname "$TSEM_CONF")/devices.conf
+	export TSEM_DHCP_LEASES="$T/leases" TSEM_ARP_FILE="$T/arp" TSEM_DEVICES_FILE="$_dvf"
+	_r=$(api device_name '{"mac":"aa:bb:cc:00:00:01","name":"Büro Notebook"}')
+	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
+	_d=$(api devices | jget result.devices)
+	assert_contains label "'name': 'phone-chris', 'label': 'Büro Notebook'" "$_d"
+	# the DHCP name stays, the label is the user's own and survives a leases change
+	printf '' >"$T/leases"
+	tsem device add aa:bb:cc:00:00:01 >/dev/null 2>&1
+	assert_contains label-kept "'label': 'Büro Notebook'" "$(api devices | jget result.devices)"
+	_r=$(api device_name '{"mac":"aa:bb:cc:00:00:01","name":""}')
+	assert_eq cleared true "$(printf '%s' "$_r" | jget ok)"
+	assert_contains gone "'label': ''" "$(api devices | jget result.devices)"
+	for _b in 'a"b' 'a=b' 'a|b' 'a$b'; do
+		_r=$(api device_name "{\"mac\":\"aa:bb:cc:00:00:01\",\"name\":\"$_b\"}" 2>/dev/null)
+		assert_eq "refused $_b" false "$(printf '%s' "$_r" | jget ok 2>/dev/null || echo false)"
+	done
+	_r=$(api device_name '{"mac":"zz:bb","name":"x"}')
+	assert_eq badmac false "$(printf '%s' "$_r" | jget ok)"
+	unset TSEM_DHCP_LEASES TSEM_ARP_FILE TSEM_DEVICES_FILE
 }

@@ -9,21 +9,23 @@ the final acceptance; the installer installs the files regardless and the accept
 
 What it shows (all from `tsem status`, polled every 5 s):
 
-* **Desired mode** (GERMAN / DIRECT / none) and **actually reached**: reached is `yes` only when the controller reports an
+* **Desired mode** (EXIT / SPLIT / DIRECT / BLOCKED / none) and **actually reached**: reached is `yes` only when the controller reports an
   active, verified state. `CONNECTING_*`, `DEGRADED` and `BLOCKED` are shown as *not reached*, with the reason.
 * Active exit node, primary/secondary with the kind of evidence behind their state (`Internet through this node works
   (verified)` vs `reachable (ping only)` vs `unreachable`/`rejected`).
 * Kill switch, IPv6 and DNS protection (claimed only when the firewall guard is verified), leak risk, last error, boot failure.
 * Failover policy, automatic return, hardware switch (**last position reported by the firmware since boot**, shown as
-  such, plus whether it matches the mode), last mode change with its source.
+  such, plus whether it matches the mode: ON = EXIT, OFF = SPLIT, the switch always wins, a DIRECT or BLOCKED chosen by hand never matches), last mode change with its source.
 * Event log (live) and diagnostics (on demand).
 
-What you can do: switch to GERMAN, switch to DIRECT (confirmation dialog; it turns the kill switch off), fail over now,
+What you can do: switch to EXIT, SPLIT, DIRECT (confirmation dialog; it turns the protection off for everybody except the devices on the split list, which stay blocked) or BLOCKED, fail over now,
 pick primary/secondary from the tailnet's online exit-node peers (configured IPs stay selectable), toggle failover and
 automatic return. After every action the page shows *Requested … – Result: …* from the status read after the change and keeps
 refreshing while the controller is still verifying. Refusals and errors are shown as such.
 
 Languages: English and German (browser/LuCI language).
+
+The page inside the GL.iNet web UI (see `docs/native-gui.md`) is the main interface since 1.3: the status banner first, then the mode selection; the active mode glows in its tile and in the banner (EXIT green, SPLIT blue, DIRECT pink-red, BLOCKED yellow) with a stripe band and a label, and a bolt every 3 seconds for DIRECT and BLOCKED only; the BLOCKED tile glows only when BLOCKED was chosen (while EXIT is still connecting the EXIT tile says waiting and nothing glows); the explanations hide behind an (i) button per card and are remembered in the browser; the page shows "Loading the status ..." until the first answer instead of an error; devices on the split list can get an own name with the pencil. The LuCI view is the simpler one and does not have all of this.
 
 
 ## Native GL.iNet GUI

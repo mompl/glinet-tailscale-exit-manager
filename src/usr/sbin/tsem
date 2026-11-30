@@ -68,6 +68,11 @@ name_of() {
 }
 
 # converge GUARD NODE_IP|''   (caller holds the lock). Never leaves a window.
+# DIRECT keeps the devices on the list CLOSED (they never go direct): with a non-empty list the direct guard is "blocked" in the split scope
+# (listed devices stopped, everybody else and the router direct, no exit node); with an empty list it is "open" as always.
+_direct_guard() { if [ -n "$TSEM_SPLIT_MACS" ]; then echo blocked; else echo open; fi; }
+_direct_apply() { if [ -n "$TSEM_SPLIT_MACS" ]; then converge blocked ''; else converge open ''; fi; }
+
 converge() {
 	_cw=$1 _cn=$2
 	if [ "$_cw" = german ] && [ -z "$_cn" ]; then _cw=blocked; fi
@@ -259,7 +264,7 @@ dt_read() {
 		case $_dt_k in until) DT_UNTIL=$_dt_v ;; return) DT_RET=$_dt_v ;; ts) DT_TS=$_dt_v ;; seq) _dt_s=$_dt_v ;; esac
 	done <"$_dt_f"
 	is_epoch "$DT_UNTIL" && is_epoch "$DT_TS" && is_uint "$_dt_s" || return 1
-	case $DT_RET in german | blocked) ;; *) return 1 ;; esac
+	case $DT_RET in german | blocked | split) ;; *) return 1 ;; esac
 	[ "$I_MODE" = direct ] && [ "$_dt_s" = "$I_SEQ" ] || return 1
 	return 0
 }
@@ -303,7 +308,7 @@ cmd_tick() {
 	_pr_cur=$FO_CUR
 	lock_release
 	_hourly_tick
-	dnsup_tick "$_mode"
+	dnsup_tick "$([ "$_mode" = split ] && echo direct || echo "$_mode")"
 
 	if [ "$_irc" -ne 0 ]; then
 		log "intent missing/invalid: fail closed (BLOCKED)"
@@ -321,7 +326,7 @@ cmd_tick() {
 		if [ "$I_SEQ" = "$_seq0" ]; then
 			fo_reset
 			FO_CHK=$(now)
-			if converge open ''; then FO_ERR=''; else FO_ERR='direct apply failed'; fi
+			if _direct_apply; then FO_ERR=''; else FO_ERR='direct apply failed'; fi
 			fo_save
 			_rc=0
 			[ -z "$FO_ERR" ] || _rc=1
@@ -411,16 +416,22 @@ _wait_active() {
 }
 
 cmd_set() {
-	[ $# -ge 1 ] || die "usage: tsem set direct|exit|blocked (exit = german) [--source NAME] [--no-wait] [--for 30m|1h|90 (direct only: back after that time)]"
+	[ $# -ge 1 ] || die "usage: tsem set direct|exit|split|blocked (exit = german) [--source NAME] [--no-wait] [--for 30m|1h|90 (direct only: back after that time)] [--if-mode LIST]"
 	_mode=$1
 	[ "$_mode" != exit ] || _mode=german
 	shift
-	_src=cli _wait=$TSEM_SET_TICKS _for=0
+	_src=cli _wait=$TSEM_SET_TICKS _for=0 _ifm=''
 	while [ $# -gt 0 ]; do
 		case $1 in
 		--source)
 			[ $# -ge 2 ] || die "--source needs a value"
 			_src=$2
+			shift 2
+			;;
+		--if-mode)
+			[ $# -ge 2 ] || die "--if-mode needs a list of modes, for example german,split"
+			case $2 in '' | *[!a-z,]*) die "--if-mode: modes separated by commas (german,split,direct,blocked)" ;; esac
+			_ifm=$2
 			shift 2
 			;;
 		--no-wait) _wait=0; shift ;;
@@ -432,10 +443,11 @@ cmd_set() {
 		*) die "unknown option: $1" ;;
 		esac
 	done
-	case $_mode in direct | german | blocked) ;; *) die "invalid mode: $_mode" ;; esac
+	case $_mode in direct | german | blocked | split) ;; *) die "invalid mode: $_mode" ;; esac
 	[ "$_for" -eq 0 ] || [ "$_mode" = direct ] || die "--for only makes sense with direct"
 	case $_src in '' | *[!a-z0-9_-]*) die "invalid source name" ;; esac
-	if [ "$_mode" = german ] && [ -z "$TSEM_PRIMARY" ]; then
+	if { [ "$_mode" = german ] || [ "$_mode" = split ]; } && [ -e "$(_sv_file)" ]; then DIE_RC=3 die "this router is serving as an exit node (Tailscale cannot offer and use one at the same time): run 'tsem serve off' first"; fi
+	if { [ "$_mode" = german ] || [ "$_mode" = split ]; } && [ -z "$TSEM_PRIMARY" ]; then
 		DIE_RC=2 die "TSEM_PRIMARY (primary exit node) is not configured"
 	fi
 
@@ -443,6 +455,13 @@ cmd_set() {
 	intent_read
 	_irc=$?
 	_fo=auto
+	# the hardware switch only moves between EXIT and SPLIT: an intent of another mode (DIRECT, BLOCKED) was chosen on purpose and stays
+	if [ -n "$_ifm" ] && [ "$_irc" -eq 0 ]; then
+		case ",$_ifm," in
+		*",$I_MODE,"*) ;;
+		*) lock_release; log "set $_mode ignored (source=$_src): the mode is $I_MODE, this request may only change $_ifm"; return 0 ;;
+		esac
+	fi
 	[ "$_irc" -ne 0 ] || _fo=$I_FAILOVER
 	_changed=0 _rc=0
 	_pst=''
@@ -461,7 +480,7 @@ cmd_set() {
 		fi
 	else
 		_dtr=$(dt_default_return)
-		case $_irc:$I_MODE in 0:german | 0:blocked) _dtr=$I_MODE ;; esac
+		case $_irc:$I_MODE in 0:german | 0:blocked | 0:split) _dtr=$I_MODE ;; esac
 		intent_write "$_mode" "$_fo" "$_src" || die "cannot write intent"
 		_changed=1
 		if [ "$_mode" = direct ] && [ "$_for" -gt 0 ]; then
@@ -471,8 +490,11 @@ cmd_set() {
 		fi
 		fo_reset
 		case $_mode in
-		direct) CONVERGE_CLEAR_ALL=1; converge open '' || _rc=1; CONVERGE_CLEAR_ALL=0 ;;
-		german | blocked) converge blocked '' || _rc=1 ;;
+		direct)
+			if [ -n "$TSEM_SPLIT_MACS" ]; then converge blocked '' || _rc=1
+			else CONVERGE_CLEAR_ALL=1; converge open '' || _rc=1; CONVERGE_CLEAR_ALL=0; fi
+			;;
+		german | blocked | split) converge blocked '' || _rc=1 ;;
 		esac
 		FO_ERR=''
 		[ "$_rc" -eq 0 ] || FO_ERR='apply failed'
@@ -486,7 +508,7 @@ cmd_set() {
 		case $_mode in direct) _hist_note "$_pst" DISABLED; _notify_change "$_pst" DISABLED ;; blocked) _hist_note "$_pst" BLOCKED; _notify_change "$_pst" BLOCKED ;; esac
 	fi
 
-	if [ "$_mode" = german ] && [ "$_changed" -eq 1 ] && [ "$_wait" -eq 1 ]; then
+	if { [ "$_mode" = german ] || [ "$_mode" = split ]; } && [ "$_changed" -eq 1 ] && [ "$_wait" -eq 1 ]; then
 		_wait_active
 	fi
 	return "$_rc"
@@ -511,7 +533,7 @@ cmd_failover() {
 		;;
 	now)
 		lock_acquire; intent_read; _irc=$?; _m=$I_MODE; lock_release
-		[ "$_irc" -eq 0 ] && [ "$_m" = german ] || die "failover now needs mode german"
+		{ [ "$_irc" -eq 0 ] && { [ "$_m" = german ] || [ "$_m" = split ]; }; } || die "failover now needs mode german or split"
 		cmd_tick 1
 		_r=$?
 		[ "$_r" -ne 4 ] || die "failover refused: the other node is not available"
@@ -529,7 +551,7 @@ cmd_boot() {
 	_irc=$?
 	fo_reset
 	if [ "$_irc" -eq 0 ] && [ "$I_MODE" = direct ]; then
-		be_guard_set open
+		be_guard_set "$(_direct_guard)"
 		_rc=$?
 	else
 		# german, or missing/corrupt intent: closed until a node is verified.
@@ -594,7 +616,7 @@ cmd_reapply() {
 	if [ "$_irc" -ne 0 ]; then
 		_want=blocked
 	elif [ "$I_MODE" = direct ]; then
-		_want=open
+		_want=$(_direct_guard)
 	elif [ "$I_MODE" = blocked ]; then
 		_want=blocked
 	else
@@ -618,8 +640,9 @@ cmd_status() {
 	fo_load
 	_desired=${I_MODE:-none}
 	if [ "$_irc" -ne 0 ]; then _state=BLOCKED
-	else _state=$(fo_state_name "$I_MODE"); fi
+	else _state=$(fo_state_name "$([ "$I_MODE" = split ] && echo german || echo "$I_MODE")"); fi
 	_gwant=$(fo_guard_for "$_state")
+	[ "$_state" != DISABLED ] || [ "$I_MODE" != direct ] || _gwant=$(_direct_guard)
 	_du=0 _dr=''
 	if dt_read; then _du=$DT_UNTIL _dr=$DT_RET; fi
 	_guard=$(be_guard_get)
@@ -686,7 +709,14 @@ cmd_status() {
 	fi
 	if [ "$_hw" != unknown ]; then
 		if [ "$_hw" != unknown ] && [ "$_irc" -eq 0 ]; then
-			if { [ "$_hw" = on ] && [ "$I_MODE" = german ]; } || { [ "$_hw" = off ] && [ "$I_MODE" = direct ]; }; then _hwm=yes; else _hwm=no; fi
+			# the switch has two positions: ON = EXIT, OFF = SPLIT, and it always wins (a move, or a reboot with the policy 'switch').
+			# A DIRECT or BLOCKED chosen by hand never matches: the next move of the switch or the next reboot replaces it.
+			case $I_MODE in
+			german) [ "$_hw" = on ] && _hwm=yes || _hwm=no ;;
+			split) [ "$_hw" = off ] && _hwm=yes || _hwm=no ;;
+			direct | blocked) _hwm=no ;;
+			*) _hwm=unknown ;;
+			esac
 		fi
 	fi
 	_p=${TSEM_PRIMARY:-none} _s=${TSEM_SECONDARY:-none}
@@ -699,7 +729,7 @@ cmd_status() {
 	#   successes:A/B,dwell:Ns,backoff:Ms   A of B consecutive primary successes seen, seconds of dwell and of backoff left
 	#   primary_not_usable   all counters satisfied but the primary does not currently answer
 	_rw=none
-	if [ "$_irc" -eq 0 ] && [ "$I_MODE" = german ] && case $FO_CUR in [2-8]) true ;; *) false ;; esac && [ "$FO_VER" = 1 ]; then
+	if [ "$_irc" -eq 0 ] && { [ "$I_MODE" = german ] || [ "$I_MODE" = split ]; } && case $FO_CUR in [2-8]) true ;; *) false ;; esac && [ "$FO_VER" = 1 ]; then
 		if [ "${TSEM_AUTO_RETURN:-1}" != 1 ] || [ "${I_FAILOVER:-auto}" != auto ]; then _rw=disabled
 		else
 			_rn=$(now)
@@ -710,16 +740,20 @@ cmd_status() {
 			else _rw="successes:${FO_OK_1}/${TSEM_RETURN_N},dwell:${_rdw}s,backoff:${_rbo}s"; fi
 		fi
 	fi
+	_serve=off; [ ! -e "$(_sv_file)" ] || _serve=on
+	_scope=all
+	case $_desired in split) _scope=split ;; direct) [ -z "${TSEM_SPLIT_MACS:-}" ] || _scope=split ;; esac
+	_smacs=$(printf '%s' "${TSEM_SPLIT_MACS:-}" | tr -cd '0-9a-f: ')
 	if [ "$_json" -eq 1 ]; then
-		printf '{"version":"%s","intent":"%s","intent_reason":"%s","mode":"%s","state":"%s","desired_guard":"%s","guard":"%s","kill_switch_active":%s,"leak_risk":%s,"exit_node":"%s","active_exit":"%s","primary":"%s","primary_ok":"%s","primary_probe":"%s","secondary":"%s","secondary_ok":"%s","secondary_probe":"%s","failover":"%s","dns":"%s","seq":%s,"source":"%s","last_check":%s,"error":"%s","boot_failed":"%s","hw_state":"%s","hw_match":"%s","auto_return":%s,"last_change":%s,"ipv6_protection":"%s","dns_protection":"%s","hw_source":"%s","hw_event_ts":%s,"return_wait":"%s","mode_label":"%s","active_exit_name":"%s","primary_name":"%s","secondary_name":"%s","nodes":%s,"active_rank":%s,"node_list":[%s],"direct_until":%s,"direct_return":"%s"}\n' \
+		printf '{"version":"%s","intent":"%s","intent_reason":"%s","mode":"%s","state":"%s","desired_guard":"%s","guard":"%s","kill_switch_active":%s,"leak_risk":%s,"exit_node":"%s","active_exit":"%s","primary":"%s","primary_ok":"%s","primary_probe":"%s","secondary":"%s","secondary_ok":"%s","secondary_probe":"%s","failover":"%s","dns":"%s","seq":%s,"source":"%s","last_check":%s,"error":"%s","boot_failed":"%s","hw_state":"%s","hw_match":"%s","auto_return":%s,"last_change":%s,"ipv6_protection":"%s","dns_protection":"%s","hw_source":"%s","hw_event_ts":%s,"return_wait":"%s","mode_label":"%s","active_exit_name":"%s","primary_name":"%s","secondary_name":"%s","nodes":%s,"active_rank":%s,"node_list":[%s],"direct_until":%s,"direct_return":"%s","serve":"%s","scope":"%s","split_macs":"%s"}\n' \
 			"$TSEM_VERSION" "$_intent" "$I_WHY" "$_desired" "$_state" "$_gwant" "$_guard" "$_ks" "$_leak" "$_exit" "$_active" \
 			"$_p" "$(_fo_v FO_PS 1)" "$(_fo_v FO_PK 1)" "$_s" "$(_fo_v FO_PS 2)" "$(_fo_v FO_PK 2)" "${I_FAILOVER:-auto}" "$FO_DNS" "${I_SEQ:-0}" "${I_SRC:-}" \
-			"$FO_CHK" "$FO_ERR" "$_bootfail" "$_hw" "$_hwm" "$_ar" "${I_TS:-0}" "$_v6" "$_dnsr" "$_hws" "${_hwt:-0}" "$_rw" "$TSEM_MODE_LABEL" "$_aname" "$_pname" "$_sname" "${TSEM_NODE_COUNT:-0}" "$_arank" "$_nl_json" "$_du" "$_dr"
+			"$FO_CHK" "$FO_ERR" "$_bootfail" "$_hw" "$_hwm" "$_ar" "${I_TS:-0}" "$_v6" "$_dnsr" "$_hws" "${_hwt:-0}" "$_rw" "$TSEM_MODE_LABEL" "$_aname" "$_pname" "$_sname" "${TSEM_NODE_COUNT:-0}" "$_arank" "$_nl_json" "$_du" "$_dr" "$_serve" "$_scope" "$_smacs"
 	else
-		printf 'version=%s\nintent=%s\nintent_reason=%s\nmode=%s\nstate=%s\ndesired_guard=%s\nguard=%s\nkill_switch_active=%s\nleak_risk=%s\nexit_node=%s\nactive_exit=%s\nprimary=%s\nprimary_ok=%s\nprimary_probe=%s\nsecondary=%s\nsecondary_ok=%s\nsecondary_probe=%s\nfailover=%s\ndns=%s\nseq=%s\nsource=%s\nlast_check=%s\nerror=%s\nboot_failed=%s\nhw_state=%s\nhw_match=%s\nauto_return=%s\nlast_change=%s\nipv6_protection=%s\ndns_protection=%s\nhw_source=%s\nhw_event_ts=%s\nreturn_wait=%s\nmode_label=%s\nactive_exit_name=%s\nprimary_name=%s\nsecondary_name=%s\nnodes=%s\nactive_rank=%s\ndirect_until=%s\ndirect_return=%s\n%s' \
+		printf 'version=%s\nintent=%s\nintent_reason=%s\nmode=%s\nstate=%s\ndesired_guard=%s\nguard=%s\nkill_switch_active=%s\nleak_risk=%s\nexit_node=%s\nactive_exit=%s\nprimary=%s\nprimary_ok=%s\nprimary_probe=%s\nsecondary=%s\nsecondary_ok=%s\nsecondary_probe=%s\nfailover=%s\ndns=%s\nseq=%s\nsource=%s\nlast_check=%s\nerror=%s\nboot_failed=%s\nhw_state=%s\nhw_match=%s\nauto_return=%s\nlast_change=%s\nipv6_protection=%s\ndns_protection=%s\nhw_source=%s\nhw_event_ts=%s\nreturn_wait=%s\nmode_label=%s\nactive_exit_name=%s\nprimary_name=%s\nsecondary_name=%s\nnodes=%s\nactive_rank=%s\ndirect_until=%s\ndirect_return=%s\nserve=%s\nscope=%s\nsplit_macs=%s\n%s' \
 			"$TSEM_VERSION" "$_intent" "$I_WHY" "$_desired" "$_state" "$_gwant" "$_guard" "$_ks" "$_leak" "$_exit" "$_active" \
 			"$_p" "$(_fo_v FO_PS 1)" "$(_fo_v FO_PK 1)" "$_s" "$(_fo_v FO_PS 2)" "$(_fo_v FO_PK 2)" "${I_FAILOVER:-auto}" "$FO_DNS" "${I_SEQ:-0}" "${I_SRC:-}" \
-			"$FO_CHK" "$FO_ERR" "$_bootfail" "$_hw" "$_hwm" "$_ar" "${I_TS:-0}" "$_v6" "$_dnsr" "$_hws" "${_hwt:-0}" "$_rw" "$TSEM_MODE_LABEL" "$_aname" "$_pname" "$_sname" "${TSEM_NODE_COUNT:-0}" "$_arank" "$_du" "$_dr" "$_nl_txt"
+			"$FO_CHK" "$FO_ERR" "$_bootfail" "$_hw" "$_hwm" "$_ar" "${I_TS:-0}" "$_v6" "$_dnsr" "$_hws" "${_hwt:-0}" "$_rw" "$TSEM_MODE_LABEL" "$_aname" "$_pname" "$_sname" "${TSEM_NODE_COUNT:-0}" "$_arank" "$_du" "$_dr" "$_serve" "$_scope" "$_smacs" "$_nl_txt"
 	fi
 	[ "$_leak" = false ]
 }
@@ -1013,7 +1047,7 @@ cmd_verify_nodes() {
 
 # Only these keys can be changed from outside; everything else stays an expert edit of tsem.conf.
 # The exit nodes are an ordered list (TSEM_NODES / TSEM_NODE_NAMES). TSEM_PRIMARY/SECONDARY (+ _NAME) still work: they set rank 1 and 2.
-_CFG_EDIT="TSEM_NODES TSEM_NODE_NAMES TSEM_PRIMARY TSEM_PRIMARY_NAME TSEM_SECONDARY TSEM_SECONDARY_NAME TSEM_AUTO_RETURN TSEM_MODE_LABEL TSEM_ALLOW_SUBNETS4 TSEM_HW_AT_BOOT"
+_CFG_EDIT="TSEM_NODES TSEM_NODE_NAMES TSEM_PRIMARY TSEM_PRIMARY_NAME TSEM_SECONDARY TSEM_SECONDARY_NAME TSEM_AUTO_RETURN TSEM_MODE_LABEL TSEM_ALLOW_SUBNETS4 TSEM_HW_AT_BOOT TSEM_SPLIT_MACS"
 
 _cfg_valid() { # KEY VALUE
 	case $1 in
@@ -1025,6 +1059,7 @@ _cfg_valid() { # KEY VALUE
 		case $2 in '') return 0 ;; *[!A-Za-z0-9.-]* | -* | .*) return 1 ;; esac
 		[ "${#2}" -le 63 ] ;;
 	TSEM_AUTO_RETURN) case $2 in 0 | 1) return 0 ;; *) return 1 ;; esac ;;
+	TSEM_SPLIT_MACS) _cf_check_macs "$2" ;;
 	TSEM_HW_AT_BOOT) case $2 in last | switch) return 0 ;; *) return 1 ;; esac ;;
 	TSEM_MODE_LABEL) case $2 in '' | *[!A-Za-z0-9' '_-]*) return 1 ;; esac; [ "${#2}" -le 20 ] ;;
 	# Networks the router may reach while BLOCKED (e.g. the LANs behind your exit nodes): at most 8 entries, each /16 or smaller.
@@ -1098,7 +1133,7 @@ cmd_config() {
 	set)
 		[ $# -ge 1 ] || die "usage: tsem config set KEY=VALUE ... (keys: $_CFG_EDIT)"
 		_cc_args="$*"
-		_cc_nl=$TSEM_NODES _cc_nn=$TSEM_NODE_NAMES _cc_sub=0 _cc_nodekeys=0 _cc_other=''
+		_cc_nl=$TSEM_NODES _cc_nn=$TSEM_NODE_NAMES _cc_sub=0 _cc_macs=0 _cc_flush='' _cc_nodekeys=0 _cc_other='' _cc_newmacs=$TSEM_SPLIT_MACS
 		for _cc_a in "$@"; do
 			case $_cc_a in *=*) ;; *) DIE_RC=2 die "expected KEY=VALUE, got '$(safe_word "$_cc_a")'" ;; esac
 			_cc_k=${_cc_a%%=*} _cc_v=${_cc_a#*=}
@@ -1113,6 +1148,13 @@ cmd_config() {
 				_cc_nodekeys=1 ;;
 			TSEM_PRIMARY_NAME) _cc_nn=$(_lw_set "$_cc_nn" 1 "${_cc_v:--}"); _cc_nodekeys=1 ;;
 			TSEM_SECONDARY_NAME) _cc_nn=$(_lw_set "$_cc_nn" 2 "${_cc_v:--}"); _cc_nodekeys=1 ;;
+			TSEM_SPLIT_MACS)
+				_cc_newmacs=$_cc_v
+				_cc_old=$(printf '%s\n' ${TSEM_SPLIT_MACS:-} | sort | tr '\n' ' ')
+				_cc_new=$(printf '%s\n' $_cc_v | sort | tr '\n' ' ')
+				[ "$_cc_new" = "$_cc_old" ] || { _cc_macs=1; _cc_flush="${TSEM_SPLIT_MACS:-} $_cc_v"; }
+				_cc_other="$_cc_other
+$_cc_a" ;;
 			TSEM_ALLOW_SUBNETS4)
 				_cc_old=$(printf '%s\n' ${TSEM_ALLOW_SUBNETS4:-} | sort | tr '\n' ' ')
 				_cc_new=$(printf '%s\n' $_cc_v | sort | tr '\n' ' ')
@@ -1169,17 +1211,270 @@ TSEM_SECONDARY_NAME=$_cc_w2"
 		[ "$_cc_nodes" -ne 1 ] || fo_reset
 		# the released networks are part of the installed rules: re-apply the CURRENT guard with the new value now,
 		# otherwise the file and the kernel disagree until the next mode change
-		if [ "$_cc_sub" -eq 1 ]; then
+		if [ "$_cc_sub" -eq 1 ] || [ "$_cc_macs" -eq 1 ]; then
 			_cc_g=$(be_guard_get)
+			# DIRECT: the list decides whether the listed devices are held, so the guard follows the list at once (never a window of up to a minute)
+			if [ "$_cc_macs" -eq 1 ] && [ "$(intent_mode_peek)" = direct ]; then
+				_cc_g=open; [ -z "$(echo $_cc_newmacs)" ] || _cc_g=blocked
+				( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; }
+			else
 			case $_cc_g in
-			german | blocked) ( conf_load; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; } ;;
+			german | blocked) ( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; } ;;
 			esac
+			fi
+			[ "$_cc_macs" -ne 1 ] || be_dev_flush "$(printf '%s
+' $_cc_flush | sort -u | tr '
+' ' ')"
 		fi
 		lock_release
 		log "config set: $_cc_args"
 		echo "configuration saved"
 		;;
 	*) die "usage: tsem config get [--json] | config set KEY=VALUE ..." ;;
+	esac
+}
+
+# ---- devices of the split mode (v1.3): `tsem device list [--json] | add MAC | remove MAC`. The list is TSEM_SPLIT_MACS (up to 16 MACs); it only
+# matters in the mode split. Changing it re-applies the rules and flushes the tracked connections of the affected devices, so a device takes the
+# new path at once. Names come from the DHCP leases (the API), nothing is stored about them.
+_dev_norm() { printf '%s' "$1" | tr 'A-F' 'a-f' | tr '-' ':'; }
+# Own names for devices (v1.3): devices.conf next to tsem.conf, one line per device: DEV_<MAC without colons, upper case>=<name>. KEY=VALUE only, so
+# backup/restore take it along; the directory is kept by a firmware upgrade. The name is only a label for the pages, it never reaches a rule.
+_dn_file() { echo "$(dirname "$TSEM_CONF")/devices.conf"; }
+_dn_key() { printf 'DEV_%s' "$(printf '%s' "$1" | tr -d ':' | tr 'a-f' 'A-F')"; }
+_dn_valid() { # 1..40 bytes, no control characters and none of  " \ $ ` = |
+	case $1 in '' | *[\"\\\$\`=\|]*) return 1 ;; esac
+	[ "${#1}" -le 40 ] || return 1
+	! printf '%s' "$1" | LC_ALL=C grep -q '[[:cntrl:]]'
+}
+cmd_device() {
+	_dv_sub=${1:-list}
+	[ $# -gt 0 ] && shift
+	case $_dv_sub in
+	name)
+		_dv_mac=$(_dev_norm "${1:-}")
+		_cf_check_macs "$_dv_mac" && [ -n "$_dv_mac" ] || DIE_RC=2 die "not a valid device address (aa:bb:cc:dd:ee:ff, no multicast): '$(safe_word "${1:-}")'"
+		_dv_name=${2:-}
+		[ -z "$_dv_name" ] || _dn_valid "$_dv_name" || DIE_RC=2 die "invalid name: 1 to 40 characters, none of  \" \\ \$ \` = |"
+		_dv_f=$(_dn_file); _dv_k=$(_dn_key "$_dv_mac")
+		lock_acquire
+		_dv_t=$_dv_f.new.$$
+		{ [ -f "$_dv_f" ] && grep -v "^$_dv_k=" "$_dv_f"; true; } >"$_dv_t" 2>/dev/null || { rm -f "$_dv_t"; lock_release; die "cannot write the names"; }
+		[ -z "$_dv_name" ] || printf '%s=%s\n' "$_dv_k" "$_dv_name" >>"$_dv_t" || { rm -f "$_dv_t"; lock_release; die "cannot write the names"; }
+		chmod 600 "$_dv_t" 2>/dev/null
+		mv -f "$_dv_t" "$_dv_f" || { rm -f "$_dv_t"; lock_release; die "cannot write the names"; }
+		lock_release
+		log "device name $_dv_mac: $([ -n "$_dv_name" ] && echo set || echo removed)"
+		if [ -n "$_dv_name" ]; then echo "device $_dv_mac is called '$_dv_name'"; else echo "device $_dv_mac: name removed"; fi
+		;;
+	list)
+		if [ "${1:-}" = --json ]; then
+			_dv_j='' _dv_first=1
+			for _dv_m in ${TSEM_SPLIT_MACS:-}; do _dv_j="$_dv_j$([ "$_dv_first" = 1 ] || printf ',')\"$_dv_m\""; _dv_first=0; done
+			printf '{"devices":[%s],"max":16}\n' "$_dv_j"
+		else
+			for _dv_m in ${TSEM_SPLIT_MACS:-}; do echo "$_dv_m"; done
+		fi
+		;;
+	add | remove)
+		_dv_mac=$(_dev_norm "${1:-}")
+		_cf_check_macs "$_dv_mac" && [ -n "$_dv_mac" ] || DIE_RC=2 die "not a valid device address (aa:bb:cc:dd:ee:ff, no multicast): '$(safe_word "${1:-}")'"
+		_dv_new=''
+		for _dv_m in ${TSEM_SPLIT_MACS:-}; do [ "$_dv_m" = "$_dv_mac" ] || _dv_new="$_dv_new $_dv_m"; done
+		if [ "$_dv_sub" = add ]; then _dv_new="$_dv_new $_dv_mac"; fi
+		# shellcheck disable=SC2086
+		_dv_new=$(echo $_dv_new)
+		if [ "$_dv_sub" = add ]; then _cf_check_macs "$_dv_new" || DIE_RC=2 die "at most 16 devices: remove one first"; fi
+		cmd_config set "TSEM_SPLIT_MACS=$_dv_new" >/dev/null || return $?
+		log "device $_dv_sub $_dv_mac"
+		echo "device $_dv_mac: $_dv_sub done"
+		;;
+	*) die "usage: tsem device list [--json] | add MAC | remove MAC | name MAC [NAME]" ;;
+	esac
+}
+
+# ---- profiles (v1.3): named exit-node lists ("Germany", "Indonesia"), switched in one step. A profile holds ONLY the node list, the names and the
+# mode label: protection settings stay global, so a profile can never weaken the kill switch. Stored in profiles.conf next to tsem.conf, KEY=VALUE lines
+# only (so tsem backup/restore take it along):  PROFILE_<n>_NAME / _NODES / _NODE_NAMES / _LABEL  (n = 1..8).
+# "Active" is not stored: it is the profile whose list equals the live configuration, so the display can never be stale.
+_PF_MAX=8
+_pf_file() { echo "$(dirname "$TSEM_CONF")/profiles.conf"; }
+_pf_get() { # n FIELD
+	sed -n "s/^PROFILE_$1_$2=//p" "$(_pf_file)" 2>/dev/null | head -n 1
+}
+_pf_valid_name() { case $1 in '' | -* | *[!A-Za-z0-9_-]*) return 1 ;; esac; [ "${#1}" -le 20 ]; }
+_pf_find() { # name -> its slot number, empty when there is none
+	_pf_i=1
+	while [ "$_pf_i" -le "$_PF_MAX" ]; do
+		[ "$(_pf_get "$_pf_i" NAME)" != "$1" ] || { echo "$_pf_i"; return 0; }
+		_pf_i=$((_pf_i + 1))
+	done
+	return 0
+}
+_pf_free() { # first unused slot, empty when all are used
+	_pf_i=1
+	while [ "$_pf_i" -le "$_PF_MAX" ]; do
+		[ -n "$(_pf_get "$_pf_i" NAME)" ] || { echo "$_pf_i"; return 0; }
+		_pf_i=$((_pf_i + 1))
+	done
+	return 0
+}
+_pf_is_current() { # slot -> 0 when the profile equals the live node list
+	[ "$(_pf_get "$1" NODES)" = "$TSEM_NODES" ] && [ "$(_pf_get "$1" NODE_NAMES)" = "$TSEM_NODE_NAMES" ]
+}
+_pf_put() { # slot name nodes names label
+	_pp_f=$(_pf_file); _pp_t=$_pp_f.new.$$
+	{ [ -f "$_pp_f" ] && grep -v "^PROFILE_$1_" "$_pp_f"; true; } >"$_pp_t" 2>/dev/null || { rm -f "$_pp_t"; return 1; }
+	printf 'PROFILE_%s_NAME=%s\nPROFILE_%s_NODES=%s\nPROFILE_%s_NODE_NAMES=%s\nPROFILE_%s_LABEL=%s\n' "$1" "$2" "$1" "$3" "$1" "$4" "$1" "$5" >>"$_pp_t" || { rm -f "$_pp_t"; return 1; }
+	chmod 600 "$_pp_t" 2>/dev/null
+	mv -f "$_pp_t" "$_pp_f"
+}
+_pf_del() { # slot
+	_pp_f=$(_pf_file); _pp_t=$_pp_f.new.$$
+	{ [ -f "$_pp_f" ] && grep -v "^PROFILE_$1_" "$_pp_f"; true; } >"$_pp_t" 2>/dev/null || { rm -f "$_pp_t"; return 1; }
+	chmod 600 "$_pp_t" 2>/dev/null
+	mv -f "$_pp_t" "$_pp_f"
+}
+
+cmd_profile() {
+	_pr_sub=${1:-}
+	[ $# -gt 0 ] && shift
+	case $_pr_sub in
+	list)
+		_pr_json=0; [ "${1:-}" != --json ] || _pr_json=1
+		_pr_i=1 _pr_first=1 _pr_act='' _pr_out=''
+		while [ "$_pr_i" -le "$_PF_MAX" ]; do
+			_pr_n=$(_pf_get "$_pr_i" NAME)
+			if [ -n "$_pr_n" ]; then
+				_pr_cnt=0; for _pr_w in $(_pf_get "$_pr_i" NODES); do _pr_cnt=$((_pr_cnt + 1)); done
+				_pr_cur=false; if _pf_is_current "$_pr_i"; then _pr_cur=true; [ -n "$_pr_act" ] || _pr_act=$_pr_n; fi
+				if [ "$_pr_json" = 1 ]; then
+					_pr_out="$_pr_out$([ "$_pr_first" = 1 ] || printf ',')$(printf '{"name":"%s","nodes":%s,"label":"%s","active":%s}' "$_pr_n" "$_pr_cnt" "$(_pf_get "$_pr_i" LABEL)" "$_pr_cur")"
+					_pr_first=0
+				else
+					echo "$_pr_n nodes=$_pr_cnt active=$([ "$_pr_cur" = true ] && echo yes || echo no)"
+				fi
+			fi
+			_pr_i=$((_pr_i + 1))
+		done
+		[ "$_pr_json" = 0 ] || printf '{"profiles":[%s],"max":%s,"active":"%s"}\n' "$_pr_out" "$_PF_MAX" "$_pr_act"
+		;;
+	show)
+		_pr_name=${1:-}
+		_pr_i=$(_pf_find "$_pr_name"); [ -n "$_pr_i" ] || DIE_RC=2 die "no profile named '$(safe_word "$_pr_name")'"
+		echo "profile=$_pr_name label=$(_pf_get "$_pr_i" LABEL)"
+		_pr_nn=$(_pf_get "$_pr_i" NODE_NAMES); _pr_r=1
+		for _pr_ip in $(_pf_get "$_pr_i" NODES); do
+			echo "$_pr_r $_pr_ip ${_pr_nn:+$(_lw_get "$_pr_nn" "$_pr_r")}"
+			_pr_r=$((_pr_r + 1))
+		done
+		;;
+	save)
+		_pr_name=${1:-}
+		_pf_valid_name "$_pr_name" || DIE_RC=2 die "a profile name has 1 to 20 letters, digits, - or _ (usage: tsem profile save NAME)"
+		lock_acquire
+		_pr_i=$(_pf_find "$_pr_name"); [ -n "$_pr_i" ] || _pr_i=$(_pf_free)
+		[ -n "$_pr_i" ] || { lock_release; DIE_RC=2 die "at most $_PF_MAX profiles: delete one first (tsem profile delete NAME)"; }
+		_pf_put "$_pr_i" "$_pr_name" "$TSEM_NODES" "$TSEM_NODE_NAMES" "$TSEM_MODE_LABEL" || { lock_release; die "cannot write $(_pf_file)"; }
+		lock_release
+		log "profile saved: $_pr_name"
+		echo "profile '$_pr_name' saved ($(echo $TSEM_NODES | wc -w | tr -d ' ') node(s))"
+		;;
+	use)
+		_pr_name=${1:-}; _pr_force=0
+		[ "${2:-}" != --force ] || _pr_force=1
+		_pr_i=$(_pf_find "$_pr_name"); [ -n "$_pr_i" ] || DIE_RC=2 die "no profile named '$(safe_word "$_pr_name")'"
+		_pr_nodes=$(_pf_get "$_pr_i" NODES); _pr_nn=$(_pf_get "$_pr_i" NODE_NAMES); _pr_lab=$(_pf_get "$_pr_i" LABEL)
+		_cf_check_nodes "$_pr_nodes" && [ -n "$_pr_nodes" ] || DIE_RC=2 die "profile '$_pr_name' has an invalid node list: nothing was changed"
+		_cf_check_names "$_pr_nn" || DIE_RC=2 die "profile '$_pr_name' has invalid node names: nothing was changed"
+		_cfg_valid TSEM_MODE_LABEL "$_pr_lab" || DIE_RC=2 die "profile '$_pr_name' has an invalid label: nothing was changed"
+		# While the exit mode is active a switch to nodes that cannot be used would end in BLOCKED. Refuse unless --force. In DIRECT or BLOCKED nothing
+		# uses the list right now, so it is only a warning.
+		intent_read || true
+		_pr_ok=0 _pr_r=1
+		be_nodes_scan >/dev/null 2>&1 || true
+		for _pr_ip in $_pr_nodes; do
+			_pr_why=$(be_node_why "$(_lw_get "$_pr_nn" "$_pr_r")" "$_pr_ip" 2>/dev/null) && _pr_ok=1
+			_pr_r=$((_pr_r + 1))
+		done
+		if [ "$_pr_ok" -eq 0 ] && [ "$_pr_force" -eq 0 ]; then
+			if [ "${I_MODE:-}" = german ]; then DIE_RC=3 die "none of the nodes of '$_pr_name' can be used right now ($(safe_word "$_pr_why")): the router would go BLOCKED. Nothing was changed. (--force applies it anyway)"; fi
+			echo "tsem: warning: none of the nodes of '$_pr_name' can be used right now" >&2
+		fi
+		set -- "TSEM_NODES=$_pr_nodes" "TSEM_NODE_NAMES=$_pr_nn"
+		[ -z "$_pr_lab" ] || set -- "$@" "TSEM_MODE_LABEL=$_pr_lab"
+		cmd_config set "$@" >/dev/null || return $?
+		log "profile in use: $_pr_name"
+		echo "profile '$_pr_name' is active (the guard was not touched; the controller verifies the new nodes from scratch)"
+		;;
+	delete)
+		_pr_name=${1:-}
+		_pr_i=$(_pf_find "$_pr_name"); [ -n "$_pr_i" ] || DIE_RC=2 die "no profile named '$(safe_word "$_pr_name")'"
+		lock_acquire
+		_pf_del "$_pr_i" || { lock_release; die "cannot write $(_pf_file)"; }
+		lock_release
+		echo "profile '$_pr_name' deleted (the active node list was not changed)"
+		;;
+	*) die "usage: tsem profile list [--json] | show NAME | save NAME | use NAME [--force] | delete NAME" ;;
+	esac
+}
+
+# ---- serve mode (v1.3): this router offers itself as an exit node for the user's own Tailscale devices. Off by default, never turned on by an
+# install or an update. Tailscale does not let a device use an exit node and offer one at the same time, so serving and the EXIT mode exclude each
+# other: `serve on` leaves EXIT for DIRECT (remembering the mode in $TSEM_STATE_DIR/serve), `serve off` restores it. The offer still has to be
+# approved in the Tailscale admin console (TSEM cannot and must not do that). BLOCKED is never left by serving, and `serve off` never opens anything.
+_sv_file() { echo "$TSEM_STATE_DIR/serve"; }
+_sv_prev() { sed -n 's/^prev=//p' "$(_sv_file)" 2>/dev/null | head -n 1; }
+
+cmd_serve() {
+	_sv_sub=${1:-status}
+	[ $# -gt 0 ] && shift
+	case $_sv_sub in
+	status)
+		_sv_on=off; [ ! -e "$(_sv_file)" ] || _sv_on=on
+		_sv_adv=$(be_serve_get | tr -cd 'a-z')
+		_sv_pm=$(_sv_prev | tr -cd 'a-z')
+		if [ "${1:-}" = --json ]; then
+			printf '{"serve":"%s","advertised":"%s","previous_mode":"%s"}\n' "$_sv_on" "$_sv_adv" "${_sv_pm:-none}"
+		else
+			printf 'serve=%s\nadvertised=%s\nprevious_mode=%s\n' "$_sv_on" "$_sv_adv" "${_sv_pm:-none}"
+		fi
+		;;
+	on)
+		lock_acquire; intent_read; _sv_irc=$?; _sv_m=$I_MODE; lock_release
+		[ "$_sv_irc" -eq 0 ] || DIE_RC=3 die "there is no valid intent (run 'tsem set direct' first): nothing was changed"
+		[ "$_sv_m" != blocked ] || DIE_RC=3 die "the router is BLOCKED: switch to direct or exit first. Nothing was changed."
+		_sv_pv=$_sv_m
+		if [ -e "$(_sv_file)" ]; then _sv_pv=$(_sv_prev); else
+			if [ "$_sv_m" = german ] || [ "$_sv_m" = split ]; then ( cmd_set direct --source serve --no-wait ) || DIE_RC=3 die "could not leave the exit mode: nothing was changed"; fi
+			lock_acquire; rm -f "$(dt_file)"; lock_release
+			mkdir -p "$TSEM_STATE_DIR" && printf 'prev=%s\n' "$_sv_pv" >"$(_sv_file)" || die "cannot write $(_sv_file)"
+		fi
+		if be_serve_set on >/dev/null 2>&1 && [ "$(be_serve_get)" = on ]; then
+			log "serve on: this router offers itself as an exit node (previous mode $_sv_pv; approve it in the Tailscale admin console)"
+			echo "serving: this router offers itself as an exit node. Approve it in the Tailscale admin console. While serving, the router itself is DIRECT."
+		else
+			be_serve_set off >/dev/null 2>&1
+			rm -f "$(_sv_file)"
+			case $_sv_pv in german | split) ( cmd_set "$_sv_pv" --source serve --no-wait ) || true ;; esac
+			DIE_RC=3 die "tailscale did not accept the offer: serving is off and the previous mode was restored"
+		fi
+		;;
+	off)
+		[ -e "$(_sv_file)" ] || { echo "not serving"; return 0; }
+		_sv_pv=$(_sv_prev)
+		if ! be_serve_set off >/dev/null 2>&1 || [ "$(be_serve_get)" = on ]; then
+			DIE_RC=3 die "tailscale did not remove the offer: still serving. Nothing else was changed."
+		fi
+		rm -f "$(_sv_file)"
+		case $_sv_pv in german | split)
+			lock_acquire; intent_read; _sv_m=$I_MODE; lock_release
+			[ "$_sv_m" != direct ] || ( cmd_set "$_sv_pv" --source serve --no-wait ) || true ;;
+		esac
+		log "serve off (previous mode $_sv_pv)"
+		echo "serving is off"
+		;;
+	*) die "usage: tsem serve on | off | status [--json]" ;;
 	esac
 }
 
@@ -1361,16 +1656,27 @@ cmd_leaktest() {
 	_lt_st=$(cmd_status 2>/dev/null || true)
 	_lt_v() { printf '%s\n' "$_lt_st" | sed -n "s/^$1=//p" | head -n1; }
 	_lt_mode=$(_lt_v mode); _lt_state=$(_lt_v state); _lt_ks=$(_lt_v kill_switch_active); _lt_leak=$(_lt_v leak_risk)
+	_lt_case=$_lt_mode; [ "$_lt_mode" != direct ] || [ -z "$TSEM_SPLIT_MACS" ] || _lt_case=directhold
 	_lt_v6=$(_lt_v ipv6_protection); _lt_dns=$(_lt_v dns_protection)
 	_lt_curl=${TSEM_CURL:-curl}
 	_lt_url=${TSEM_EGRESS_URL:-https://myip.wtf/json}
 	_lt_ipof() { sed -n 's/.*"YourFuckingIPAddress": *"\([^"]*\)".*/\1/p' | head -n1 | tr -cd '0-9A-Fa-f.:'; }
-	case $_lt_mode in
+	case $_lt_case in
+	directhold)
+		_lt_add INFO kill-switch "DIRECT: the router and all other devices are direct on purpose; the devices on the list are BLOCKED (never direct)"
+		if [ "$_lt_ks" = true ] && [ "$_lt_leak" = false ]; then _lt_add PASS direct-hold "the rules that hold the listed devices are closed and consistent"
+		else _lt_add FAIL direct-hold "the rules that hold the listed devices are NOT consistent (kill_switch_active=$_lt_ks leak_risk=$_lt_leak): run tsem set direct again"; fi
+		;;
 	direct)
 		_lt_add INFO kill-switch "DIRECT: the kill switch is off on purpose, the router and its devices use the normal internet"
 		_lt_r=$(cmd_egress --json --refresh 2>/dev/null); _lt_ip=$(printf '%s' "$_lt_r" | sed -n 's/.*"ip":"\([^"]*\)".*/\1/p')
 		if [ -n "$_lt_ip" ]; then _lt_add INFO address "your own public address is $_lt_ip (kept to compare with the exit address later)"
 		else _lt_add WARN address "the public address could not be determined (no Internet path?)"; fi
+		;;
+	split)
+		_lt_add INFO kill-switch "SPLIT: only the devices on the list use the exit node; the router and all other devices are DIRECT on purpose"
+		if [ "$_lt_ks" = true ] && [ "$_lt_leak" = false ]; then _lt_add PASS split-guard "the rules for the listed devices are closed and consistent with the state"
+		else _lt_add FAIL split-guard "the rules for the listed devices are NOT consistent (kill_switch_active=$_lt_ks leak_risk=$_lt_leak): run tsem set split again"; fi
 		;;
 	german | blocked)
 		if [ "$_lt_ks" = true ] && [ "$_lt_leak" = false ]; then _lt_add PASS kill-switch "the kill switch is closed and consistent with the mode ($_lt_mode)"
@@ -1428,7 +1734,7 @@ cmd_leaktest() {
 # ---------------------------------------------------------------- backup / restore of the settings (v1.1)
 # What is saved: tsem.conf, notify.conf, mqtt.conf (those that exist). NOT saved: the mode (intent), tokens and password files.
 # A restore never changes the mode and never writes anything but these three names; the old files are kept as *.before-restore.
-_BK_FILES="tsem.conf notify.conf mqtt.conf"
+_BK_FILES="tsem.conf notify.conf mqtt.conf profiles.conf devices.conf"
 _bk_dir() { dirname "$TSEM_CONF"; }
 
 cmd_backup() {
@@ -1518,6 +1824,9 @@ diag) cmd_diag ;;
 selftest) cmd_selftest ;;
 verify-nodes) cmd_verify_nodes ;;
 config) cmd_config "$@" ;;
+device) cmd_device "$@" ;;
+serve) cmd_serve "$@" ;;
+profile) cmd_profile "$@" ;;
 nodes) cmd_nodes "$@" ;;
 subnets) cmd_subnets "$@" ;;
 egress) cmd_egress "$@" ;;
@@ -1526,10 +1835,10 @@ report) cmd_report "$@" ;;
 interval) cmd_interval ;;
 intent-check) cmd_intent_check ;;
 hw-probe) cmd_hw_probe ;;
-hw-policy) printf '%s\n' "${TSEM_HW_AT_BOOT:-last}" ;;
+hw-policy) printf '%s\n' "${TSEM_HW_AT_BOOT:-switch}" ;;
 version) echo "$TSEM_VERSION" ;;
 *)
-	echo "usage: tsem set direct|german [--source NAME] [--no-wait] | failover auto|off|now | status [--json] | tick | daemon | boot | reapply | teardown | verify-nodes | config get|set | nodes [--json] | interval | intent-check | hw-probe | hw-policy | diag | selftest" >&2
+	echo "usage: tsem set direct|german [--source NAME] [--no-wait] | failover auto|off|now | status [--json] | tick | daemon | boot | reapply | teardown | verify-nodes | config get|set | device list|add|remove|name | serve on|off|status | profile list|show|save|use|delete | nodes [--json] | interval | intent-check | hw-probe | hw-policy | diag | selftest" >&2
 	exit 2
 	;;
 esac

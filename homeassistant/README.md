@@ -18,7 +18,7 @@ For the production Home Assistant (backup, controlled install, acceptance, rollb
 | entity | meaning |
 |---|---|
 | `switch.…_exit_node_mode` | ON = GERMAN, OFF = DIRECT (explicit, switches the kill switch off). Shows the *desired* mode; attributes `reached`, `state`, `active_exit_node` show what the controller verified |
-| `sensor.…_operating_mode` | german / direct / none |
+| `sensor.…_operating_mode` | german / direct / split / blocked / none (SPLIT and BLOCKED are chosen in the GL.iNet page or on the router; the switch above shows them as unknown) |
 | `sensor.…_controller_state` | PRIMARY_ACTIVE, SECONDARY_ACTIVE, CONNECTING_*, DEGRADED, BLOCKED, ERROR, DISABLED |
 | `sensor.…_active_exit_node` | IP of the exit node actually in use (empty unless active) |
 | `sensor.…_failover_status` | armed / failed_over / off / blocked / connecting / degraded / inactive … |

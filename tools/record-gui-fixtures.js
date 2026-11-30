@@ -13,7 +13,8 @@ const P1 = '100.64.0.10', P2 = '100.64.0.11';
 const env = Object.assign({}, process.env, {
 	TSEM_STATE_DIR: T + '/state', TSEM_RUN_DIR: T + '/run', TSEM_MOCK_DIR: T + '/mock', TSEM_BACKEND: 'mock',
 	TSEM_LIBDIR: path.join(ROOT, 'src/usr/lib/tsem'), TSEM_CONF: T + '/tsem.conf', TSEM_BIN: T + '/bin/tsem', TSEM_LOGREAD: T + '/logread',
-	TSEM_SYSLOG: '0', TSEM_SET_TICK_DELAY: '0', TSEM_NOW: '1790000000', TSEM_LOCK_TIMEOUT: '10', TSEM_LAN_IFACES: 'lo', TSEM_TS_IFACE: 'lo'
+	TSEM_SYSLOG: '0', TSEM_SET_TICK_DELAY: '0', TSEM_NOW: '1790000000', TSEM_LOCK_TIMEOUT: '10', TSEM_LAN_IFACES: 'lo', TSEM_TS_IFACE: 'lo',
+	TSEM_DHCP_LEASES: T + '/leases', TSEM_ARP_FILE: T + '/arp'
 });
 delete env.TSEM_PRIMARY; delete env.TSEM_SECONDARY;
 // the plugin reads its arguments with OpenWrt's jsonfilter: the test stand-in is used here
@@ -23,6 +24,10 @@ fs.writeFileSync(T + '/bin/tsem', '#!/bin/sh\nexec "' + SH + '" "' + BIN + '" "$
 fs.writeFileSync(T + '/tsem.conf', 'TSEM_PRIMARY=' + P1 + '\nTSEM_PRIMARY_NAME=exit-de-1\nTSEM_SECONDARY=' + P2 + '\nTSEM_SECONDARY_NAME=exit-de-2\nTSEM_MODE_LABEL="Germany"\n');
 fs.writeFileSync(T + '/logread', '#!/bin/sh\ncat "' + T + '/log"\n', { mode: 0o755 });
 fs.writeFileSync(T + '/log', '');
+// neutral devices: documentation MAC addresses (00:00:5E:00:53:xx, RFC 7042) and documentation IPs (RFC 5737), invented DHCP names
+const DEV = { tv: '00:00:5e:00:53:01', laptop: '00:00:5e:00:53:02', phone: '00:00:5e:00:53:03', tablet: '00:00:5e:00:53:04' };
+fs.writeFileSync(T + '/leases', ['1790000000 ' + DEV.tv + ' 192.0.2.21 streaming-stick 01', '1790000000 ' + DEV.laptop + ' 192.0.2.22 office-laptop 01', '1790000000 ' + DEV.phone + ' 192.0.2.23 guest-phone 01', '1790000000 ' + DEV.tablet + ' 192.0.2.24 family-tablet 01', ''].join('\n'));
+fs.writeFileSync(T + '/arp', ['IP address HW type Flags HW address Mask Device', '192.0.2.21 0x1 0x2 ' + DEV.tv + ' * br-lan', '192.0.2.22 0x1 0x2 ' + DEV.laptop + ' * br-lan', '192.0.2.23 0x1 0x2 ' + DEV.phone + ' * br-lan', ''].join('\n'));
 fs.writeFileSync(T + '/mock/peers', 'exit-de-1|' + P1 + '|true|true|a\nexit-de-2|' + P2 + '|true|true|b\n');
 
 // the controller's own log lines (stderr when syslog is off) become what the GUI shows as "events", with a syslog-like prefix
@@ -52,7 +57,7 @@ const EG = {
 };
 function snap(name, eg) {
 	const s = {};
-	for (const m of ['status', 'nodes', 'config_get', 'events', 'diag', 'subnets']) s[m] = call(m, m === 'events' ? { n: 30 } : {});
+	for (const m of ['status', 'nodes', 'config_get', 'events', 'diag', 'subnets', 'notify_get', 'profile_list', 'devices']) s[m] = call(m, m === 'events' ? { n: 30 } : {});
 	s.egress = { ok: true, result: eg || { ok: false, reason: 'unavailable' } }; // same wrapping as the real plugin's do_egress
 	return { name, state: s };
 }
@@ -72,7 +77,19 @@ down(P2); tick(24);
 out.states.push(snap('blocked', null));
 up(P1); up(P2); tick(40);
 out.states.push(snap('recovered', EG.exit));
+// SPLIT: two devices on the list (one with an own name), everybody else direct
+ctl('device', 'add', DEV.tv); ctl('device', 'add', DEV.laptop); ctl('device', 'name', DEV.tv, 'Living room TV');
+ctl('set', 'split', '--no-wait');
+for (let i = 0; i < 40; i++) { tick(1); if (call('status').status.state === 'PRIMARY_ACTIVE') break; }
+tick(6);
+out.states.push(snap('split', EG.direct));
+// DIRECT with a list: the listed devices stay BLOCKED, everybody else goes direct
+ctl('set', 'direct', '--no-wait'); tick(4);
+out.states.push(snap('direct_list', EG.direct));
+// BLOCKED for every device (the list does not matter)
+ctl('set', 'blocked', '--no-wait'); tick(4);
+out.states.push(snap('blocked_all', null));
 // the answers to the buttons, in the shape the real plugin gives them
-out.actions = { set_mode_german: call('set_mode', { mode: 'german' }), set_mode_direct: call('set_mode', { mode: 'direct' }) };
+out.actions = { set_mode_german: call('set_mode', { mode: 'german' }), set_mode_direct: call('set_mode', { mode: 'direct' }), set_mode_split: call('set_mode', { mode: 'split' }), set_mode_blocked: call('set_mode', { mode: 'blocked' }) };
 process.stdout.write(JSON.stringify(out, null, 1) + '\n');
 fs.rmSync(T, { recursive: true, force: true });

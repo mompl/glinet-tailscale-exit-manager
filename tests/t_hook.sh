@@ -13,7 +13,32 @@ test_hook_on_off() {
 	hook on
 	assert_eq mode german "$(st mode)"; assert_eq source hw "$(st source)"
 	hook off
-	assert_eq mode direct "$(st mode)"; assert_eq guard open "$(guard)"
+	# OFF = SPLIT (never DIRECT): recorded and closed at once, the exit node is verified by the daemon
+	assert_eq mode split "$(st mode)"; assert_eq source hw "$(st source)"; assert_eq guard blocked "$(guard)"
+}
+
+test_hook_always_wins_also_out_of_direct_and_blocked() {
+	hook_setup
+	tsem set direct --source gui --no-wait >/dev/null 2>&1
+	hook on
+	assert_eq direct-to-exit german "$(st mode)"; assert_eq source hw "$(st source)"; assert_eq guard blocked "$(guard)"
+	tsem set direct --source gui --no-wait >/dev/null 2>&1
+	hook off
+	assert_eq direct-to-split split "$(st mode)"
+	tsem set blocked --source gui --no-wait >/dev/null 2>&1
+	hook on
+	assert_eq blocked-to-exit german "$(st mode)"
+	tsem set blocked --source gui --no-wait >/dev/null 2>&1
+	hook off
+	assert_eq blocked-to-split split "$(st mode)"
+}
+
+test_hook_moves_between_exit_and_split() {
+	hook_setup
+	tsem set german --source gui --no-wait >/dev/null 2>&1
+	hook off; assert_eq off-split split "$(st mode)"
+	hook on; assert_eq on-exit german "$(st mode)"
+	hook off; assert_eq off-split-again split "$(st mode)"
 }
 
 test_hook_unknown_input_changes_nothing() {
@@ -49,20 +74,20 @@ test_rapid_hook_toggling() {
 
 # --- RC3.1: switch events against every controller state -------------------------------------------
 
-test_hook_direct_event_while_blocked_restores_wan_and_clears_the_exit_node() {
+test_hook_off_event_while_the_exit_is_blocked_moves_to_split_and_stays_closed() {
 	hook_setup
 	mdown "$P1"; mdown "$P2"
 	tsem set german --no-wait >/dev/null 2>&1; tk 10
 	assert_eq state BLOCKED "$(st state)"; assert_eq guard blocked "$(guard)"
 	hook off
-	assert_eq mode direct "$(st mode)"; assert_eq source hw "$(st source)"
-	assert_eq guard open "$(guard)"; assert_eq exit none "$(mexit)"
-	assert_eq ks false "$(st kill_switch_active)"
+	assert_eq mode split "$(st mode)"; assert_eq source hw "$(st source)"
+	assert_eq guard blocked "$(guard)"; assert_eq exit none "$(mexit)"
+	assert_eq ks true "$(st kill_switch_active)"
 }
 
-test_hook_german_event_while_direct_is_fail_closed_until_an_exit_node_is_verified() {
+test_hook_on_event_while_split_is_fail_closed_until_an_exit_node_is_verified() {
 	hook_setup
-	tsem set direct --no-wait >/dev/null 2>&1
+	tsem set split --no-wait >/dev/null 2>&1
 	hook on
 	assert_eq mode german "$(st mode)"; assert_eq source hw "$(st source)"
 	assert_eq guard blocked "$(guard)" # recorded and closed at once, no probing in the hook
@@ -73,10 +98,10 @@ test_hook_german_event_while_direct_is_fail_closed_until_an_exit_node_is_verifie
 	assert_never_open_after "$_m"
 }
 
-test_hook_german_event_with_both_nodes_down_stays_blocked_never_direct() {
+test_hook_on_event_with_both_nodes_down_stays_blocked_never_direct() {
 	hook_setup
 	mdown "$P1"; mdown "$P2"
-	tsem set direct --no-wait >/dev/null 2>&1
+	tsem set split --no-wait >/dev/null 2>&1
 	hook on; _m=$(ev_seq); tk 20
 	assert_eq mode german "$(st mode)"; assert_eq guard blocked "$(guard)"
 	assert_never_open_after "$_m"
@@ -89,7 +114,7 @@ test_repeated_and_doubled_hook_events_are_idempotent() {
 	assert_eq seq "$_s1" "$(st seq)"; assert_eq intent "$_i1" "$(isum)"
 	hook off; _s2=$(st seq); hook off
 	assert_eq seq "$_s2" "$(st seq)"
-	assert_eq mode direct "$(st mode)"
+	assert_eq mode split "$(st mode)"
 }
 
 test_every_mode_request_is_logged_with_source_and_result() {
@@ -160,9 +185,9 @@ test_f04_hook_accepts_the_lowercase_action_variable() {
 	action=on hook
 	assert_eq mode german "$(st mode)"
 	action=off hook
-	assert_eq mode direct "$(st mode)"
+	assert_eq mode split "$(st mode)"
 	hook_setup; ACTION=released hook
-	assert_eq nochange direct "$(st mode)"
+	assert_eq nochange split "$(st mode)"
 }
 
 test_f04_last_position_survives_a_reboot_and_is_marked_persisted() {
@@ -212,8 +237,9 @@ test_f04_gpio_reader_reads_the_position_and_wins_over_events() {
 }
 
 # ---- the firmware replays the switch position at every boot: policy "last" (default) vs "switch"
-test_boot_replay_of_an_unchanged_switch_position_keeps_the_stored_mode_by_default() {
+test_boot_replay_of_an_unchanged_switch_position_keeps_the_stored_mode_with_the_policy_last() {
 	hook_setup
+	tsem config set TSEM_HW_AT_BOOT=last >/dev/null || fail "cannot set the policy"
 	TSEM_BOOT_ID=boot1 hook off          # before the reboot: switch off, then the user chose the exit mode in the GUI
 	tsem set german --no-wait
 	assert_eq mode german "$(st mode)"
@@ -222,7 +248,7 @@ test_boot_replay_of_an_unchanged_switch_position_keeps_the_stored_mode_by_defaul
 	assert_contains recorded "boot2" "$(cat "$TSEM_STATE_DIR/hw_last")"
 	# afterwards (same boot) a real flip is applied at once, and so is the next "off"
 	TSEM_BOOT_ID=boot2 hook on;  assert_eq on german "$(st mode)"
-	TSEM_BOOT_ID=boot2 hook off; assert_eq off direct "$(st mode)"
+	TSEM_BOOT_ID=boot2 hook off; assert_eq off split "$(st mode)"
 }
 
 test_boot_event_with_a_moved_switch_is_applied() {
@@ -232,26 +258,25 @@ test_boot_event_with_a_moved_switch_is_applied() {
 	assert_eq "real flip applied" german "$(st mode)"
 }
 
-test_policy_switch_makes_the_boot_position_win_even_when_unchanged() {
+test_the_default_makes_the_boot_position_win_even_when_unchanged() {
 	hook_setup
-	tsem config set TSEM_HW_AT_BOOT=switch >/dev/null || fail "cannot set the policy"
 	TSEM_BOOT_ID=boot1 hook off
 	tsem set german --no-wait
 	TSEM_BOOT_ID=boot2 hook off
-	assert_eq "switch wins" direct "$(st mode)"
+	assert_eq "switch wins" split "$(st mode)"
 }
 
 test_first_ever_event_has_nothing_to_compare_and_is_applied() {
 	hook_setup
 	rm -f "$TSEM_STATE_DIR/hw_last"
 	TSEM_BOOT_ID=boot9 hook off
-	assert_eq mode direct "$(st mode)"
+	assert_eq mode split "$(st mode)"
 }
 
 test_hw_at_boot_is_a_validated_setting() {
 	hook_setup
 	tsem config set TSEM_HW_AT_BOOT=bogus >/dev/null 2>&1 && fail "invalid value accepted"
-	assert_eq default last "$(tsem hw-policy)"
-	tsem config set TSEM_HW_AT_BOOT=switch >/dev/null || fail "switch refused"
-	assert_eq stored switch "$(tsem hw-policy)"
+	assert_eq default switch "$(tsem hw-policy)"
+	tsem config set TSEM_HW_AT_BOOT=last >/dev/null || fail "last refused"
+	assert_eq stored last "$(tsem hw-policy)"
 }

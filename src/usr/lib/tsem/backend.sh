@@ -6,6 +6,8 @@
 #   be_guard_remove                    remove every tsem rule (uninstall)
 #   be_exit_set <ip>|none              select/clear the Tailscale exit node (never touches
 #                                      --advertise-exit-node)
+#   be_serve_set on|off                offer / stop offering this router as an exit node (serve mode)
+#   be_serve_get                       on|off|unavailable (reads the real tailscale prefs)
 #   be_exit_get                        <ip>|none|pending|unavailable
 #   be_probe_egress                    rc 0 if real internet egress works through the selected exit node
 #   be_probe_reach <ip>                rc 0 if the node answers (tailscale ping)

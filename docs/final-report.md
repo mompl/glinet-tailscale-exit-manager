@@ -4,6 +4,16 @@
 
 Zusammenfassung (Deutsch): Alle Anforderungen, die ohne den Router umsetzbar und beweisbar sind, sind umgesetzt und mit echten Netzwerk-Tests belegt (Kernel-Netfilter in Namespaces, IPv4 und erstmals IPv6). Fehler F01 bis F07 sind behoben (F06 war kein Defekt, sondern eine unsichtbare Hysterese, jetzt sichtbar gemacht). F08 ist durch eine ehrliche Matrix geschlossen: Was nur der Router zeigen kann, steht als Abnahmeschritt da. Die Definition of Done ist erst nach dem Hardwarelauf erfüllt.
 
+## 00000. Release 1.3.0 (2026-11-29)
+
+New: split mode (only listed devices use the exit node), DIRECT keeps the listed devices blocked, BLOCKED stops everything, hardware switch ON = EXIT / OFF = SPLIT, always wins (also out of DIRECT or BLOCKED, and after a reboot), own device names, redesigned GUI. Details: CHANGELOG.md.
+
+Tests: unit suite under dash and bash, API, hook and GUI tests, netns IPv4 59/0, IPv6 7/0, split mode 17/0 (real iptables in network namespaces), ShellCheck clean. Two tests were timing-sensitive under bash (a real 5 s timer in the GUI test, a watchdog test) and passed on repeat.
+
+Real hardware: 1.3.0 runs on GL-MT3000 (firmware 4.11.3, updated in place, mode and split list kept, selftest 0 failed, leak test pass, device names work), on GL-MG1300 ("Mango 2", firmware 4.11.2: SPLIT, DIRECT with a list, BLOCKED and EXIT switched live with a test device on the list: the listed device is held in DIRECT, the router has no Internet in BLOCKED, leak tests pass, selftest 0 failed) and on GL-E5800 (DIRECT with a list, SPLIT without exit nodes, selftest 0 failed with the known warning that this model has no toggle button).
+
+**Not proven on a real router:** the hardware switch with the final mapping (ON = EXIT, OFF = SPLIT, always wins, also out of DIRECT/BLOCKED) and its behaviour after a reboot (`TSEM_HW_AT_BOOT` now defaults to `switch`). On the Mango a press of the switch reached the hook (`gl-switch: switch pressed`); the build installed at that time still ignored it in DIRECT, which is why the rule was changed. Also not tested: DIRECT and SPLIT with real clients on every model, the GL-X3000 (offline), the first reboot after an install on a router that has a switch. The Home Assistant integration shows SPLIT and BLOCKED in the operating-mode sensor (its switch only does EXIT and DIRECT); the MQTT bridge does not know SPLIT.
+
 ## 0000. v1.1 work in progress (branch `feat/v1.1`, not released)
 
 Automated suite on this branch (dash and bash, each 574 passed / 0 failed after the last fix; netns IPv4 59/0, IPv6 7/0; the exact CI

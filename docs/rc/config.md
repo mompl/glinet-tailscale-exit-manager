@@ -20,6 +20,8 @@ Whitelisted `KEY=value` lines only; values containing `$ ` `` ` `` `; | & < > ( 
 | TSEM_UNDERLAY_MARK | tailscaled fwmark `0xVAL/0xMASK` (default `0x80000/0xff0000`, unconfirmed on 1.92.5: check `tsem diag`) |
 | TSEM_INTERVAL_RECOVERY / STEADY / IDLE | adaptive tick: 15 s (secondary active), 20 s (primary active), 60 s (direct); never below TSEM_INTERVAL (5 s fast) |
 | TSEM_DNS_REDIRECT | optional IPv4 resolver LAN DNS is DNAT-ed to while protected |
+| TSEM_HW_AT_BOOT | `switch` (default): after a reboot the position of the hardware switch decides (ON = EXIT, OFF = SPLIT, also when the stored mode was DIRECT or BLOCKED); `last`: a replay of an unchanged position keeps the stored mode. The switch also always wins whenever it is moved. See `docs/rc/operations.md` |
+| TSEM_SPLIT_MACS | the split list (MAC addresses, up to 16): in SPLIT they use the exit node, in DIRECT they stay blocked; manage it with `tsem device add|remove|list`, names with `tsem device name` (stored in `devices.conf`), see `docs/rc/split.md` |
 
 Run `tsem diag` to see the effective values.
 

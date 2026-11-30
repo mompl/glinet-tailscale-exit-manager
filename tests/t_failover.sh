@@ -313,12 +313,21 @@ test_hw_state_consistency_reporting() {
 	echo on >"$T/hw"; export TSEM_HW_STATE_FILE=$T/hw
 	tsem set german --no-wait --source ha
 	assert_eq match yes "$(st hw_match)"
-	tsem set direct --no-wait --source ha
+	# the switch has two positions (ON = EXIT, OFF = SPLIT): ON while the mode is SPLIT disagrees
+	tsem set split --no-wait --source ha
 	assert_eq match no "$(st hw_match)"
+	echo off >"$T/hw"
+	assert_eq match-split yes "$(st hw_match)"
+	# the switch always wins: a DIRECT or BLOCKED chosen by hand never matches it (the next move or reboot replaces it)
+	tsem set direct --no-wait --source ha
+	assert_eq match-direct no "$(st hw_match)"
+	tsem set blocked --no-wait --source ha
+	assert_eq match-blocked no "$(st hw_match)"
 }
 
 test_no_advertise_exit_node_is_ever_used() {
-	! grep -rn -- 'advertise-exit-node' "$ROOT/src" | grep -v '^[^:]*:[0-9]*:#' | grep -q . || fail "tsem must never touch --advertise-exit-node"
+	# the only place that may change the advertisement is serve mode (be_serve_set in the real backend), and only with an explicit =true or =false
+	! grep -rn -- 'advertise-exit-node' "$ROOT/src" | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep -v -E 'backend_ipt.sh:[0-9]+:.*_tsc set --advertise-exit-node=(true|false)' | grep -q . || fail "only serve mode (be_serve_set) may touch --advertise-exit-node"
 }
 
 # --- RC3.1: the peer answers but the Internet through it does not (found on the GL-MT3000) ---------

@@ -27,16 +27,29 @@ be_guard_set() {
 	[ ! -e "$TSEM_MOCK_DIR/fail_guard" ] || { _mock_ev guard-fail "$1"; return 1; }
 	_mock_ev guard "$1"
 	echo "$1" >"$TSEM_MOCK_DIR/guard"
-	command -v dnsup_sync >/dev/null 2>&1 && dnsup_sync "$1"
+	# split mode: the guard covers the listed devices only (the mock records the scope the real backend would apply)
+	_mm=$(intent_mode_peek)
+	# DIRECT with a non-empty list holds the listed devices: the same scope as the split mode (as in backend_ipt.sh)
+	_msp=0; case $_mm in split) _msp=1 ;; direct) [ -z "$TSEM_SPLIT_MACS" ] || _msp=1 ;; esac
+	if [ "$_msp" = 1 ] && [ "$1" != open ]; then echo "split $TSEM_SPLIT_MACS" >"$TSEM_MOCK_DIR/scope"; else echo all >"$TSEM_MOCK_DIR/scope"; fi
+	command -v dnsup_sync >/dev/null 2>&1 && dnsup_sync "$([ "$_msp" = 1 ] && echo open || echo "$1")"
 	return 0
 }
 
+# the scope the current intent wants (as backend_ipt.sh): split (also DIRECT with a non-empty list) or all
+_mock_scope_want() {
+	_mw=$(intent_mode_peek)
+	case $_mw in split) echo "split $TSEM_SPLIT_MACS" ;; direct) if [ -n "$TSEM_SPLIT_MACS" ]; then echo "split $TSEM_SPLIT_MACS"; else echo all; fi ;; *) echo all ;; esac
+}
 be_guard_get() {
 	[ ! -e "$TSEM_MOCK_DIR/drift_guard" ] || { echo inconsistent; return 0; }
-	cat "$TSEM_MOCK_DIR/guard" 2>/dev/null || echo none
+	_mg=$(cat "$TSEM_MOCK_DIR/guard" 2>/dev/null || echo none)
+	# a closed guard built for the other scope is inconsistent (the real backend compares the rules with the wanted scope)
+	case $_mg in german | blocked) [ "$(cat "$TSEM_MOCK_DIR/scope" 2>/dev/null)" = "$(_mock_scope_want)" ] || { echo inconsistent; return 0; } ;; esac
+	echo "$_mg"
 }
 
-be_guard_remove() { _mock_ev guard-removed; rm -f "$TSEM_MOCK_DIR/guard"; command -v dnsup_sync >/dev/null 2>&1 && dnsup_sync open; return 0; }
+be_guard_remove() { _mock_ev guard-removed; rm -f "$TSEM_MOCK_DIR/guard" "$TSEM_MOCK_DIR/scope"; command -v dnsup_sync >/dev/null 2>&1 && dnsup_sync open; return 0; }
 
 be_exit_set() {
 	if [ -e "$TSEM_MOCK_DIR/fail_exit" ] || [ -e "$TSEM_MOCK_DIR/ts_down" ]; then
@@ -82,6 +95,22 @@ be_probe_egress() {
 	be_probe_reach "$_me"
 }
 be_probe_detail() { echo "mock"; }
+
+# split mode: the changed devices whose tracked connections the real backend forgets
+be_dev_flush() { [ -n "$(echo $1)" ] || return 0; _mock_ev flush "$(echo $1)"; return 0; }
+
+# serve mode: $TSEM_MOCK_DIR/serve exists while the router "offers" an exit node; fail_serve or ts_down make the change fail
+be_serve_set() {
+	case $1 in on | off) ;; *) return 1 ;; esac
+	if [ -e "$TSEM_MOCK_DIR/fail_serve" ] || [ -e "$TSEM_MOCK_DIR/ts_down" ]; then _mock_ev serve-fail "$1"; return 1; fi
+	_mock_ev serve "$1"
+	if [ "$1" = on ]; then : >"$TSEM_MOCK_DIR/serve"; else rm -f "$TSEM_MOCK_DIR/serve"; fi
+	return 0
+}
+be_serve_get() {
+	if [ -e "$TSEM_MOCK_DIR/ts_down" ]; then echo unavailable; return 0; fi
+	if [ -e "$TSEM_MOCK_DIR/serve" ]; then echo on; else echo off; fi
+}
 
 be_probe_dns() { [ ! -e "$TSEM_MOCK_DIR/dns_down" ]; }
 

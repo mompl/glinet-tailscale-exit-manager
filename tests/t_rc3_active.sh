@@ -1323,7 +1323,7 @@ test_direct_path_check_detects_a_staged_controller_without_a_working_direct_mode
 	_st=$T/badrepo
 	mkdir -p "$_st/tools" "$_st/src" "$_st/contrib"
 	cp -r "$ROOT/src/." "$_st/src/"; cp "$ROOT/contrib/tsem-switch.sh" "$_st/contrib/"; cp "$ROOT/tools/tsem-rc3-recover.sh" "$_st/tools/"; cp "$ACT" "$_st/tools/tsem-rc3-active.sh"
-	sed -i 's/direct) CONVERGE_CLEAR_ALL=1; converge open/direct) CONVERGE_CLEAR_ALL=1; converge blocked/' "$_st/src/usr/sbin/tsem"
+	sed -i 's/else CONVERGE_CLEAR_ALL=1; converge open /else CONVERGE_CLEAR_ALL=1; converge blocked /' "$_st/src/usr/sbin/tsem"
 	_o=$(sh "$_st/tools/tsem-rc3-active.sh" direct-path-check 2>&1); _r=$?
 	assert_contains sim "FAIL  direct.path.sim.direct" "$_o"
 	assert_contains notproven "FAIL  direct.path.proven" "$_o"

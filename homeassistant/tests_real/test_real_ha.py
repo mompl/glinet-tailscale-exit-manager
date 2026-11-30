@@ -101,7 +101,7 @@ async def test_changes_made_elsewhere_reach_home_assistant(hass, router, tsem_en
     run(tsem_env, "sh", hook, "off")
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get(S_MODE).state == "direct"
+    assert hass.states.get(S_MODE).state == "split"  # OFF means SPLIT since 1.3 (it used to be DIRECT)
     assert hass.states.get(S_HW).state == "off"  # the hook's event is visible as the hardware switch state
 
 

@@ -73,20 +73,21 @@ var CSS = [
 	'.tsem-fic{flex:0 0 auto;width:38px;height:38px;border-radius:11px;background:var(--fb);color:var(--fc);display:flex;align-items:center;justify-content:center}',
 	'.tsem-fx{min-width:0}.tsem-fl{font-size:.72em;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}.tsem-fv{font-weight:700;line-height:1.3;word-break:break-word}.tsem-fs{font-size:.8em;color:var(--mut);word-break:break-word}',
 	'.tsem-ic{display:block}.tsem-tic{display:inline-flex;width:34px;height:34px;border-radius:10px;align-items:center;justify-content:center;margin-bottom:4px}',
-	'.tsem-t-german .tsem-tic{background:rgba(22,163,74,.16);color:#16a34a}.tsem-t-direct .tsem-tic{background:rgba(245,158,11,.2);color:#f59e0b}.tsem-t-blocked .tsem-tic{background:rgba(239,68,68,.16);color:#ef4444}',
+	'.tsem-t-german .tsem-tic{background:rgba(22,163,74,.16);color:#16a34a}.tsem-t-split .tsem-tic{background:rgba(37,99,235,.16);color:#2563eb}.tsem-t-direct .tsem-tic{background:rgba(245,158,11,.2);color:#f59e0b}.tsem-t-blocked .tsem-tic{background:rgba(239,68,68,.16);color:#ef4444}',
 	'.tsem-msg{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:var(--soft);border-left:4px solid var(--info)}.tsem-msgbad{border-left-color:var(--bad)}',
 	'.tsem-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:0 0 16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}',
 	'.tsem-h{margin:0 0 10px;font-size:1em;font-weight:600}.tsem-sum{cursor:pointer;margin:0}',
 	'.tsem-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:16px;margin:0 0 16px}.tsem-grid .tsem-card{margin:0}',
+	'.tsem-dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}.tsem-dev{border:1px solid var(--line,rgba(128,128,128,.3));border-radius:10px;padding:8px 10px;min-width:0}.tsem-dev b{display:block;overflow-wrap:anywhere}.tsem-dev small{display:block;color:var(--mut);overflow-wrap:anywhere}.tsem-dev .tsem-dctl{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px}',
 	'.tsem-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 0}',
 	'.tsem-k{flex:0 0 12em;color:var(--mut)}.tsem-v{flex:1 1 12em;min-width:0;word-break:break-word}.tsem-badtxt{color:var(--bad);font-weight:600}',
 	'.tsem-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));gap:12px}',
 	'.tsem-tile{position:relative;text-align:left;border:2px solid var(--line);background:var(--soft);color:var(--fg);border-radius:14px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;transition:transform .12s,border-color .12s,box-shadow .12s}',
 	'.tsem-tile:hover:not([disabled]){transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.12)}.tsem-tile[disabled]{opacity:.6;cursor:progress}',
 	'.tsem-tt{font-size:1.1em;font-weight:700}.tsem-ts{font-size:.85em;color:var(--mut)}',
-	'.tsem-on{background:var(--card);box-shadow:0 0 0 3px rgba(37,99,235,.15)}.tsem-t-german.tsem-on{border-color:var(--ok)}.tsem-t-direct.tsem-on{border-color:var(--warn)}.tsem-t-blocked.tsem-on{border-color:var(--bad)}',
+	'.tsem-on{background:var(--card);box-shadow:0 0 0 3px rgba(37,99,235,.15)}.tsem-t-german.tsem-on{border-color:var(--ok)}.tsem-t-split.tsem-on{border-color:#2563eb}.tsem-t-direct.tsem-on{border-color:var(--warn)}.tsem-t-blocked.tsem-on{border-color:var(--bad)}',
 	'.tsem-badge{position:absolute;top:10px;right:12px;font-size:.7em;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#fff;background:var(--acc);border-radius:999px;padding:2px 8px}',
-	'.tsem-t-german .tsem-badge{background:var(--ok)}.tsem-t-direct .tsem-badge{background:var(--warn)}.tsem-t-blocked .tsem-badge{background:var(--bad)}',
+	'.tsem-t-german .tsem-badge{background:var(--ok)}.tsem-t-split .tsem-badge{background:#2563eb}.tsem-t-direct .tsem-badge{background:var(--warn)}.tsem-t-blocked .tsem-badge{background:var(--bad)}',
 	'.tsem-pend{border-style:dashed;border-color:var(--warn)}.tsem-badge.tsem-bw{background:var(--warn)}',
 	'.tsem-svg{width:100%;height:auto;display:block;color:var(--fg)}.tsem-ev{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.tsem-ev:last-child{border-bottom:0}.tsem-evt{flex:0 0 5.5em;color:var(--mut);font-family:monospace;font-size:.85em}.tsem-evm{min-width:0;word-break:break-word}',
 	'.tsem-hint{color:var(--mut);font-size:.82em;padding:2px 0 6px}',
@@ -132,6 +133,32 @@ var CSS = [
 	'.tsem-blink{animation:tsem-blink 1.1s steps(2,jump-none) infinite}@keyframes tsem-blink{50%{opacity:.25}}',
 	'.tsem-c-ok .tsem-dot{animation:tsem-beat 2.2s ease-in-out infinite}@keyframes tsem-beat{0%,100%{box-shadow:0 0 0 0 rgba(22,163,74,.55)}50%{box-shadow:0 0 0 5px rgba(22,163,74,0)}}',
 	'.tsem-tile:active:not([disabled]){transform:scale(.97)}.tsem-on .tsem-tt{animation:tsem-in .35s ease both}',
+	/* the active mode glows in the tile and in the status banner: EXIT green, SPLIT blue, DIRECT pink-red, BLOCKED yellow; stripe band on top, label at the bottom; DIRECT and BLOCKED also get a bolt every 3 s */
+	'.tsem-tile{overflow:hidden;isolation:isolate;min-height:8.2em}',
+	'.tsem-t-german,.tsem-h-german{--c:#00e676;--c2:#06140c;--glow:0,230,118}.tsem-t-split,.tsem-h-split{--c:#38bdf8;--c2:#08121a;--glow:56,189,248}',
+	'.tsem-t-direct,.tsem-h-direct{--c:#ff2d55;--c2:#1a0b10;--glow:255,45,85}.tsem-t-blocked,.tsem-h-blocked{--c:#ffe600;--c2:#14120a;--glow:255,230,0}',
+	'.tsem-t-direct .tsem-tic{background:rgba(255,45,85,.16);color:#ff2d55}.tsem-t-blocked .tsem-tic{background:rgba(234,179,8,.2);color:#ca8a04}',
+	'.tsem-stripe,.tsem-bolt,.tsem-lbl{display:none}',
+	'.tsem-tile.tsem-neon{border-color:var(--c);background:linear-gradient(180deg,rgba(var(--glow),.18),var(--card) 72%);animation:tsem-neon 3s ease-in-out infinite}',
+	'.tsem-hero.tsem-neon{position:relative;overflow:hidden;isolation:isolate;padding-top:22px;border:2px solid var(--c);background:linear-gradient(180deg,rgba(var(--glow),.22),#121826 80%);background-size:100% 100%;animation:tsem-neon 3s ease-in-out infinite}',
+	'.tsem-neon>.tsem-stripe,.tsem-neon>.tsem-lbl{display:block}',
+	'.tsem-neon>.tsem-stripe{position:absolute;left:0;right:0;top:0;height:9px;background:repeating-linear-gradient(-45deg,var(--c) 0 8px,var(--c2) 8px 16px);background-size:22.6px 100%;animation:tsem-slide 1s linear infinite;z-index:1}',
+	'.tsem-tile.tsem-zapper.tsem-neon:after,.tsem-hero.tsem-zapper.tsem-neon:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 70% 40%,#fff 0,rgba(var(--glow),.8) 35%,transparent 70%);opacity:0;mix-blend-mode:screen;pointer-events:none;z-index:3;animation:tsem-flash 3s linear infinite}',
+	'.tsem-zapper.tsem-neon>.tsem-bolt{display:block;position:absolute;right:10px;top:34px;width:44px;height:66px;color:#fff;opacity:0;pointer-events:none;z-index:3;filter:drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 14px var(--c));animation:tsem-zap 3s linear infinite}',
+	'.tsem-hero.tsem-zapper.tsem-neon>.tsem-bolt{right:16px;top:20px;width:34px;height:52px}',
+	'.tsem-neon>.tsem-lbl{display:inline-block;margin-top:auto;align-self:flex-start;font-size:.7em;letter-spacing:.1em;font-weight:800;border-radius:6px;padding:2px 8px;background:var(--c);color:var(--c2);position:relative;z-index:2}',
+	'.tsem-hero.tsem-neon>.tsem-lbl{margin-top:10px}',
+	'.tsem-tile.tsem-neon .tsem-tt{margin-top:9px;text-shadow:0 0 10px rgba(var(--glow),.7)}.tsem-hero.tsem-neon .tsem-headline{text-shadow:0 0 10px rgba(var(--glow),.6)}',
+	'.tsem-tile.tsem-neon .tsem-tic{color:var(--c);filter:drop-shadow(0 0 6px var(--c))}',
+	'.tsem-tile.tsem-neon .tsem-badge{display:none}',
+	'@keyframes tsem-slide{to{background-position:22.6px 0}}',
+	'@keyframes tsem-neon{0%,100%{box-shadow:0 0 6px 0 rgba(var(--glow),.55),inset 0 0 8px 0 rgba(var(--glow),.25)}50%{box-shadow:0 0 22px 3px rgba(var(--glow),.85),inset 0 0 16px 0 rgba(var(--glow),.4)}}',
+	'@keyframes tsem-flash{0%,88%{opacity:0}90%{opacity:.95}91.5%{opacity:.1}93%{opacity:.8}95%{opacity:0}100%{opacity:0}}',
+	'@keyframes tsem-zap{0%,88%{opacity:0}90%{opacity:1}91.5%{opacity:.15}93%{opacity:1}95.5%{opacity:0}100%{opacity:0}}',
+	'.tsem-hrow{display:flex;align-items:center;justify-content:space-between;gap:8px}.tsem-hrow .tsem-h{margin:0 0 10px}.tsem-hrow-end{justify-content:flex-end;margin:0 0 4px}',
+	'.tsem-ibtn{border:0;background:none;color:var(--acc);padding:4px;cursor:pointer;display:inline-flex;border-radius:8px;flex:0 0 auto}.tsem-ibtn-on{background:rgba(37,99,235,.14)}',
+	'.tsem-dtitle{display:flex;align-items:center;justify-content:space-between;gap:6px}.tsem-dtitle b{min-width:0}.tsem-dname{min-width:0;width:100%}.tsem-dact{margin-top:8px}.tsem-dact .tsem-btn{padding:6px 10px;font-size:.9em}',
+	'@media (prefers-reduced-motion:reduce){.tsem-tile.tsem-neon,.tsem-hero.tsem-neon{box-shadow:0 0 14px 2px rgba(var(--glow),.7)}}',
 	'@media (prefers-reduced-motion:reduce){.tsem *,.tsem *:before,.tsem *:after{animation:none!important;transition:none!important}}'
 ].join('\n');
 
@@ -139,11 +166,12 @@ var CSS = [
 return {
 	name: 'tsem',
 	data: function() {
-		return { l: L.lang(), status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
+		return { l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
 	},
 	created: function() {
 		var self = this;
 		self.call = makeTransport({ fetch: (typeof window !== 'undefined' && window.fetch) ? window.fetch.bind(window) : null, document: typeof document !== 'undefined' ? document : null });
+		try { var hs = window.localStorage.getItem('tsem-hints'); if (hs) { var ho = JSON.parse(hs); if (ho && typeof ho === 'object') self.hintsOpen = ho; } } catch (e) { /* private mode: the default (hidden) is fine */ }
 		self.loadAll();
 		self.timer = setInterval(function() { self.refresh(); }, 5000);
 	},
@@ -154,21 +182,34 @@ return {
 		refresh: function(retried) {
 			var self = this;
 			return Promise.all([ self.call('status'), self.call('events') ]).then(function(r) {
-				self.status = r[0].status; self.events = r[1].events || [];
+				self.status = r[0].status; self.events = r[1].events || []; self.loaded = true;
 				if (self.msgConn) { self.msg = ''; self.msgConn = false; }
 				/* a change made elsewhere (hardware switch, Home Assistant): refresh the address card if it is in use */
 				if (self.egress && !self.egressBusy && self.egress.key !== self.pathKey() && self.egressAuto !== self.pathKey() && Logic.describe(self.status, self.l).reachedOk) { self.egressAuto = self.pathKey(); self.checkEgress(); }
 			}).catch(function(e) {
 				if (!retried) return self.refresh(true);
-				self.status = null; self.say(T('conn_lost', self.l) + ' (' + e.message + ')', true); self.msgConn = true;
+				self.status = null; self.say(T('conn_lost', self.l) + ' (' + e.message + ')', true); self.msgConn = true; self.loaded = true;
 			});
+		},
+		toggleHint: function(k) {
+			var o = Object.assign({}, this.hintsOpen); o[k] = !o[k]; this.hintsOpen = o;
+			try { window.localStorage.setItem('tsem-hints', JSON.stringify(o)); } catch (e) { /* not remembered, still works */ }
+		},
+		startRename: function(x) { this.editMac = x.mac; this.editName = x.label || x.name || ''; this.msg = ''; },
+		cancelRename: function() { this.editMac = ''; this.editName = ''; },
+		saveRename: function() {
+			var self = this, n = String(self.editName || '').trim();
+			if (n.length > 40 || /["\$`=|]/.test(n) || /[\x00-\x1f]/.test(n)) { self.say(T('devices_name_bad', self.l), true); return Promise.resolve(); }
+			return self.act(self.call('device_name', { mac: self.editMac, name: n })).then(function() { self.cancelRename(); return self.loadDevices(); });
 		},
 		say: function(text, bad) { this.msg = text; this.msgBad = !!bad; this.msgConn = false; },
 		loadAll: function() {
 			var self = this;
-			return Promise.all([ self.call('config_get'), self.call('nodes'), self.call('subnets').catch(function() { return {}; }), self.call('notify_get').catch(function() { return {}; }) ]).then(function(r) {
+			return Promise.all([ self.call('config_get'), self.call('nodes'), self.call('subnets').catch(function() { return {}; }), self.call('notify_get').catch(function() { return {}; }), self.call('profile_list').catch(function() { return {}; }), self.call('devices').catch(function() { return {}; }) ]).then(function(r) {
+					self.devices = (r[5] && r[5].result) || null;
 				self.config = r[0].config || {};
 				self.notify = r[3] && r[3].notify || null;
+				self.setProfiles(r[4] && r[4].result || null);
 				self.nsel.kind = (self.notify && self.notify.server === 'ntfy.sh') ? 'public' : 'own';
 				self.nodes = (r[1].result && r[1].result.nodes) || [];
 				self.nets = (r[2].result && r[2].result.subnets) || [];
@@ -211,6 +252,7 @@ return {
 				.then(function() { self.busy = false; });
 		},
 		toBlocked: function() { return this.act(this.call('set_mode', { mode: 'blocked', source: 'gui' })); },
+		toSplit: function() { return this.act(this.call('set_mode', { mode: 'split', source: 'gui' })); },
 		toGerman: function() { return this.act(this.call('set_mode', { mode: 'german', source: 'gui' })); },
 		toDirect: function() {
 			if (typeof window !== 'undefined' && !window.confirm(T('confirm_direct', this.l))) return null;
@@ -219,7 +261,50 @@ return {
 			return this.act(this.call('set_mode', p));
 		},
 		/* DIRECT again without a duration removes a running timer: DIRECT stays until the user changes it */
-		keepDirect: function() { return this.act(this.call('set_mode', { mode: 'direct', source: 'gui', confirm: true })); },
+		/* profiles: named exit-node lists. The list comes from the router; a switch never opens the kill switch */
+		setProfiles: function(p) {
+			this.profiles = p;
+			var names = ((p && p.profiles) || []).map(function(x) { return x.name; });
+			if (!names.length) this.psel = ''; else if (names.indexOf(this.psel) < 0) this.psel = (p.active && names.indexOf(p.active) >= 0) ? p.active : names[0];
+		},
+		useProfile: function() {
+			var self = this, n = self.psel;
+			if (!n) return null;
+			return self.act(self.call('profile_use', { name: n }).then(function(r) {
+				if (r.ok === false && /BLOCKED/.test(String(r.message || '')) && typeof window !== 'undefined' && window.confirm(T('profile_force', self.l))) return self.call('profile_use', { name: n, force: true });
+				return r;
+			})).then(function() { return self.call('profile_list').then(function(r) { self.setProfiles(r.result || null); }).catch(function() {}); });
+		},
+		saveProfile: function() {
+				var self = this, n = String(self.pname || '').trim();
+				if (!/^[A-Za-z0-9_][A-Za-z0-9_-]{0,19}$/.test(n)) { self.say(T('profile_name_bad', self.l), true); return null; }
+				return self.act(self.call('profile_save', { name: n })).then(function() { self.pname = ''; return self.call('profile_list').then(function(r) { self.setProfiles(r.result || null); self.psel = n; }).catch(function() {}); });
+			},
+			deleteProfile: function() {
+				var self = this, n = self.psel;
+				if (!n) return null;
+				if (typeof window !== 'undefined' && !window.confirm(T('profile_delete_confirm', self.l))) return null;
+				return self.act(self.call('profile_delete', { name: n })).then(function() { return self.call('profile_list').then(function(r) { self.setProfiles(r.result || null); }).catch(function() {}); });
+			},
+			toggleServe: function() {
+				var self = this, on = !!(self.status && self.status.serve === 'on');
+				if (!on && typeof window !== 'undefined' && !window.confirm(T('serve_confirm', self.l))) return null;
+				return self.act(self.call('serve_set', on ? { enable: false } : { enable: true, confirm: true }));
+			},
+			loadDevices: function() {
+				var self = this;
+				return self.call('devices').then(function(r) { self.devices = (r && r.result) || null; }).catch(function() {});
+			},
+			toggleDevice: function(mac, on) {
+				var self = this;
+				return self.act(self.call('device_set', { mac: mac, enable: !!on })).then(function() { return self.loadDevices(); });
+			},
+			addDevice: function() {
+				var self = this, m = String(self.dmac || '').trim().toLowerCase().replace(/-/g, ':');
+				if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m)) { self.say(T('devices_bad', self.l), true); return null; }
+				return self.act(self.call('device_set', { mac: m, enable: true })).then(function() { self.dmac = ''; return self.loadDevices(); });
+			},
+			keepDirect: function() { return this.act(this.call('set_mode', { mode: 'direct', source: 'gui', confirm: true })); },
 		failNow: function() { return this.act(this.call('failover_now')); },
 		save: function() {
 			var self = this, s = self.sel;
@@ -288,8 +373,9 @@ return {
 	render: function(h) {
 		var self = this, l = self.l, st = self.status, d = Logic.describe(st, l);
 		var has = !!(st && st.state);
-		var wantKey = !has ? '' : st.mode === 'direct' ? 'direct' : st.mode === 'german' ? 'german' : 'blocked';
-		var curKey = !has ? '' : st.mode === 'direct' ? (d.reachedOk ? 'direct' : '') : (st.state === 'PRIMARY_ACTIVE' || st.state === 'SECONDARY_ACTIVE') ? 'german' : (st.state === 'BLOCKED' || st.mode === 'blocked') ? 'blocked' : '';
+		if (!has && !self.loaded) d = { headline: T('loading', l), tone: 'info', alerts: [], reachedOk: false };
+		var wantKey = !has ? '' : st.mode === 'direct' ? 'direct' : st.mode === 'german' ? 'german' : st.mode === 'split' ? 'split' : 'blocked';
+		var curKey = !has ? '' : st.mode === 'direct' ? (d.reachedOk ? 'direct' : '') : (st.state === 'PRIMARY_ACTIVE' || st.state === 'SECONDARY_ACTIVE') ? (st.mode === 'split' ? 'split' : 'german') : st.mode === 'blocked' ? 'blocked' : '';
 		function el(tag, cls, kids, attrs) { return h(tag, { class: cls, attrs: attrs || {} }, kids == null ? [] : [].concat(kids)); }
 		var ICONS = {
 			shield: [ [ 'path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' } ] ],
@@ -302,22 +388,38 @@ return {
 			globe: [ [ 'circle', { cx: 12, cy: 12, r: 10 } ], [ 'path', { d: 'M2 12h20' } ], [ 'path', { d: 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' } ] ],
 			clock: [ [ 'circle', { cx: 12, cy: 12, r: 10 } ], [ 'path', { d: 'M12 6v6l4 2' } ] ],
 			lock: [ [ 'rect', { x: 3, y: 11, width: 18, height: 11, rx: 2 } ], [ 'path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' } ] ],
-			unlock: [ [ 'rect', { x: 3, y: 11, width: 18, height: 11, rx: 2 } ], [ 'path', { d: 'M7 11V7a5 5 0 0 1 9.9-1' } ] ]
+			unlock: [ [ 'rect', { x: 3, y: 11, width: 18, height: 11, rx: 2 } ], [ 'path', { d: 'M7 11V7a5 5 0 0 1 9.9-1' } ] ],
+			shieldslash: [ [ 'path', { d: 'M3 3l18 18' } ], [ 'path', { d: 'M9.9 4.2L12 3l8 3v6c0 1.7-.4 3.2-1.1 4.5M6.1 6.1L4 6v6c0 5 3.5 8 8 9 1.3-.3 2.5-.8 3.6-1.5' } ] ],
+			ban: [ [ 'circle', { cx: 12, cy: 12, r: 9 } ], [ 'path', { d: 'M5.6 5.6l12.8 12.8' } ] ],
+			split: [ [ 'path', { d: 'M12 21v-7M12 14L5 6M12 14l7-8M5 6v4M5 6h4M19 6v4M19 6h-4' } ] ],
+			info: [ [ 'circle', { cx: 12, cy: 12, r: 9 } ], [ 'path', { d: 'M12 11v5M12 8h.01' } ] ],
+			pencil: [ [ 'path', { d: 'M4 20h4L19 9l-4-4L4 16z' } ] ]
 		};
 		function icon(name, size) {
 			return h('svg', { class: 'tsem-ic', attrs: { viewBox: '0 0 24 24', width: size || 22, height: size || 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' } },
 				(ICONS[name] || []).map(function(p) { return h(p[0], { attrs: p[1] }); }));
 		}
 		function fact(tone, ic, label, value, sub) { return el('div', 'tsem-fact tsem-f-' + tone, [ el('span', 'tsem-fic', [ icon(ic, 20) ]), el('div', 'tsem-fx', [ el('div', 'tsem-fl', label), el('div', 'tsem-fv', value), sub ? el('div', 'tsem-fs', sub) : null ]) ]); }
-		function card(title, kids) { return el('section', 'tsem-card', [ el('h3', 'tsem-h', title) ].concat(kids)); }
+		/* explanations are hidden or shown with the (i) button of their card (the choice is remembered on this device); the explanation of a mode tile is never hidden */
+		function ibtn(hk) {
+			var open = !!self.hintsOpen[hk];
+			return h('button', { class: 'tsem-ibtn' + (open ? ' tsem-ibtn-on' : ''), attrs: { type: 'button', 'data-hint': hk, 'aria-expanded': open ? 'true' : 'false', 'aria-label': T('hint_toggle', l), title: T('hint_toggle', l) }, on: { click: function() { self.toggleHint(hk); } } }, [ icon('info', 20) ]);
+		}
+		function ihint(hk, text, extra) { return self.hintsOpen[hk] ? el('div', 'tsem-hint tsem-ihint' + (extra ? ' ' + extra : ''), text) : null; }
+		function card(title, kids, hk) { return el('section', 'tsem-card', [ hk ? el('div', 'tsem-hrow', [ el('h3', 'tsem-h', title), ibtn(hk) ]) : el('h3', 'tsem-h', title) ].concat(kids)); }
 		function row(k, v, bad) { return el('div', 'tsem-row', [ el('span', 'tsem-k', k), el('span', 'tsem-v' + (bad ? ' tsem-badtxt' : ''), v) ]); }
 		function chip(kind, text) { return el('span', 'tsem-chip tsem-c-' + kind, [ el('i', 'tsem-dot', ''), text ]); }
 		function probeKind(p) { return p === 'egress' ? 'ok' : (p === 'unreachable' || p === 'rejected' || p === 'egress-fail') ? 'bad' : p === 'reach' ? 'warn' : 'mute'; }
 		function btn(id, label, fn, cls) { return h('button', { class: 'tsem-btn ' + (cls || ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: fn } }, label); }
 		function tile(key, id, title, sub, fn) {
 			var on = curKey === key, pend = !on && wantKey === key;
-			return h('button', { class: 'tsem-tile tsem-t-' + key + (on ? ' tsem-on' : '') + (pend ? ' tsem-pend' : ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null, 'aria-pressed': on ? 'true' : 'false' }, on: { click: fn } }, [
-				el('span', 'tsem-tic', [ icon(key === 'german' ? 'globe' : key === 'direct' ? 'unlock' : 'lock', 20) ]), el('span', 'tsem-tt', title), el('span', 'tsem-ts', sub), on ? el('span', 'tsem-badge', T('tile.current', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null)
+			return h('button', { class: 'tsem-tile tsem-t-' + key + (on ? ' tsem-on tsem-neon' : '') + (key === 'direct' || key === 'blocked' ? ' tsem-zapper' : '') + (pend ? ' tsem-pend' : ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null, 'aria-pressed': on ? 'true' : 'false' }, on: { click: fn } }, [
+				/* DIRECT and BLOCKED glow while they are really active: a stripe band on top, a bolt every 3 seconds, a label at the bottom */
+				el('span', 'tsem-stripe', ''),
+				(key === 'direct' || key === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
+				el('span', 'tsem-tic', [ icon(key === 'german' ? 'globe' : key === 'split' ? 'split' : key === 'direct' ? 'shieldslash' : 'ban', 20) ]), el('span', 'tsem-tt', title), el('span', 'tsem-ts', sub),
+				el('span', 'tsem-lbl', T('tile.lbl_' + key, l)),
+				on ? el('span', 'tsem-badge', T('tile.current', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null)
 			]);
 		}
 		function sw(id, key) {
@@ -408,25 +510,33 @@ return {
 		}
 
 		var heroIcon = !has ? 'alert' : d.tone === 'ok' ? 'shieldok' : d.tone === 'info' ? 'sync' : d.tone === 'bad' ? 'alert' : (st.mode === 'direct' ? 'shieldoff' : 'shield');
-		kids.push(el('section', 'tsem-hero tsem-tone-' + d.tone + (has && st.state === 'SECONDARY_ACTIVE' ? ' tsem-fail' : ''), [
+		/* the banner glows when the chosen mode is really in force; BLOCKED only when it was chosen (an outage in EXIT mode is a failure, not a mode) */
+		var hKey = !has || !curKey || st.state === 'SECONDARY_ACTIVE' ? '' : curKey === 'blocked' ? (st.mode === 'blocked' && st.guard === 'blocked' ? 'blocked' : '') : (d.reachedOk ? curKey : '');
+		kids.push(el('section', 'tsem-hero tsem-tone-' + d.tone + (has && st.state === 'SECONDARY_ACTIVE' ? ' tsem-fail' : '') + (hKey ? ' tsem-neon tsem-h-' + hKey + (hKey === 'direct' || hKey === 'blocked' ? ' tsem-zapper' : '') : ''), [
+			hKey ? el('span', 'tsem-stripe', '') : null,
+			(hKey === 'direct' || hKey === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
 			el('div', 'tsem-hero-top', [
 				el('span', 'tsem-pulse' + (d.tone === 'info' ? ' tsem-anim' : ''), [ icon(heroIcon, 30) ]),
 				el('div', 'tsem-hero-txt', [ el('div', 'tsem-title', T('title', l)), el('div', 'tsem-headline', d.headline, { id: 'tsem-headline' }) ])
-			])
+			]),
+			hKey ? el('span', 'tsem-lbl', T('tile.lbl_' + hKey, l)) : null
 		]));
 		d.alerts.forEach(function(a) { kids.push(el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', a) ])); });
+		/* the mode selection comes right after the status banner (and its alerts) */
+		kids.push(modeCard());
 		if (has) {
 			var stName = T('st.' + st.state, l);
 			if (stName === 'st.' + st.state) stName = st.state;
 			var hasExit = st.active_exit && st.active_exit !== 'none';
-			var modeTone = st.mode === 'direct' ? 'warn' : st.mode === 'german' ? 'ok' : 'bad';
+			var modeTone = st.mode === 'direct' ? 'warn' : (st.mode === 'german' || st.mode === 'split') ? 'ok' : 'bad';
 			kids.push(el('div', 'tsem-facts', [
 				fact(modeTone, 'target', T('desired', l), T('mode.' + (st.mode || 'none'), l)),
 				fact(d.reachedOk ? (d.tone === 'ok' ? 'ok' : (st.state === 'SECONDARY_ACTIVE' ? 'lime' : 'warn')) : (d.tone === 'info' ? 'info' : 'bad'), d.reachedOk ? 'check' : (d.tone === 'info' ? 'sync' : 'alert'), T('reached', l), d.reachedOk ? T('yes', l) + ': ' + stName : T('no', l) + ' (' + stName + ')'),
 				fact(hasExit ? (st.state === 'SECONDARY_ACTIVE' ? 'lime' : 'ok') : 'mute', 'globe', T('active_exit', l), hasExit ? nodeName(st.active_exit) : T('none', l), hasExit ? st.active_exit : ''),
 				fact('pur', 'clock', T('last_action', l), Logic.lastAction(st, l))
 			]));
-			kids.push(el('div', 'tsem-hero-hint tsem-hint', T('reached_hint', l)));
+			kids.push(el('div', 'tsem-hrow tsem-hrow-end', [ ibtn('top') ]));
+			kids.push(ihint('top', T('reached_hint', l), 'tsem-hero-hint'));
 		}
 		if (self.msg) kids.push(el('div', 'tsem-msg' + (self.msgBad ? ' tsem-msgbad' : ''), self.msg, { id: 'tsem-result' }));
 
@@ -443,8 +553,8 @@ return {
 				el('div', '', [ el('div', 'tsem-fl', T('egress_when', l)), el('div', 'tsem-fs', eg.at || '') ])
 			]) : (eg ? el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', T('egress_fail', l)) ]) : null),
 			eg && eg.key && eg.key !== self.pathKey() ? el('div', 'tsem-msg', T('egress_stale', l)) : null,
-			el('div', 'tsem-hint', T('egress_hint', l))
-		]));
+			ihint('egress', T('egress_hint', l))
+		], 'egress'));
 		function fdur(s) { s = Number(s) || 0; var d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? (d + 'd ' + hh + 'h ' + m + 'm') : hh ? (hh + 'h ' + m + 'm') : m ? (m + 'm') : (s + 's'); }
 		var rp = self.rep;
 		kids.push(card(T('report', l), [
@@ -458,18 +568,64 @@ return {
 				row(T('report_fo', l), String(rp.failovers)),
 				row(T('report_rs', l), String(rp.restarts))
 			]) : el('div', 'tsem-hint', T('report_none', l))) : null,
-			el('div', 'tsem-hint', T('report_hint', l))
-		]));
+			ihint('report', T('report_hint', l))
+		], 'report'));
 		var lk = self.leak;
 		kids.push(card(T('leak', l), [
 			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-leak', type: 'button', disabled: self.leakBusy ? 'disabled' : null }, on: { click: self.runLeak } }, self.leakBusy ? T('leak_busy', l) : T('leak_run', l)) ]),
 			lk ? el('div', 'tsem-msg' + (lk.result === 'fail' ? ' tsem-msgbad' : ''), T(lk.result === 'pass' ? 'leak_pass' : lk.result === 'warn' ? 'leak_warn' : 'leak_fail', l)) : null,
 			lk ? el('div', '', (lk.checks || []).map(function(c) { return row('[' + c.status + '] ' + c.name, c.text, c.status === 'FAIL'); })) : null,
-			el('div', 'tsem-hint', T('leak_hint', l))
-		]));
-		kids.push(card(T('change_mode', l), [
+			ihint('leak', T('leak_hint', l))
+		], 'leak'));
+		var pf = self.profiles, pl = (pf && pf.profiles) || [];
+		kids.push(card(T('profile', l), [
+			pl.length ? el('div', '', [
+				row(T('profile', l), h('select', { class: 'tsem-select', attrs: { id: 'tsem-profile-sel' }, domProps: { value: self.psel }, on: { change: function(e) { self.psel = e.target.value; } } },
+					pl.map(function(x) { return h('option', { attrs: { value: x.name, selected: self.psel === x.name ? 'selected' : null } }, x.name + (x.active ? ' (' + T('profile_active', l) + ')' : '')); }))),
+				el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-profile', type: 'button', disabled: (self.busy || !self.psel) ? 'disabled' : null }, on: { click: self.useProfile } }, T('profile_use', l)) ])
+			]) : el('div', 'tsem-hint', T('profile_none', l)),
+			row(T('profile_name', l), h('input', { class: 'tsem-select', attrs: { id: 'tsem-profile-name', type: 'text', maxlength: '20', autocomplete: 'off' }, domProps: { value: self.pname }, on: { input: function(e) { self.pname = e.target.value; } } })),
+			el('div', 'tsem-actions', [
+				h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-profile-save', type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: self.saveProfile } }, T('profile_save', l)),
+				pl.length ? h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-profile-delete', type: 'button', disabled: (self.busy || !self.psel) ? 'disabled' : null }, on: { click: self.deleteProfile } }, T('profile_delete', l)) : null
+			]),
+			ihint('profile', T('profile_hint', l))
+		], 'profile'));
+		var dv = (self.devices && self.devices.devices) || [], dsplit = !!(st && (st.mode === 'split' || st.mode === 'direct'));
+		dv = dv.slice().sort(function(a, b) { return (b.listed ? 1 : 0) - (a.listed ? 1 : 0) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name || a.mac).localeCompare(String(b.name || b.mac)); });
+		kids.push(card(T('devices', l), [
+			row(T('active_exit', l), el('span', '', (st && st.active_exit) ? nodeName(st.active_exit) : T('none', l))),
+			dv.length ? el('div', 'tsem-dgrid', dv.map(function(x) {
+				var editing = self.editMac === x.mac, shown = x.label || x.name || T('devices_noname', l);
+				return el('div', 'tsem-dev', [
+					editing ? h('input', { class: 'tsem-select tsem-dname', attrs: { type: 'text', maxlength: '40', autocomplete: 'off', 'data-mac': x.mac, 'aria-label': T('devices_rename', l) }, domProps: { value: self.editName }, on: { input: function(e) { self.editName = e.target.value; } } })
+						: el('div', 'tsem-dtitle', [ h('b', {}, shown), h('button', { class: 'tsem-ibtn', attrs: { type: 'button', 'data-rename': x.mac, 'aria-label': T('devices_rename', l), title: T('devices_rename', l) }, on: { click: function() { self.startRename(x); } } }, [ icon('pencil', 16) ]) ]),
+					h('small', {}, x.mac),
+					h('small', {}, x.ip || '\u00a0'),
+					editing ? el('div', 'tsem-actions tsem-dact', [ btn('tsem-btn-dev-save', T('save', l), self.saveRename, 'tsem-primary'), btn('tsem-btn-dev-cancel', T('devices_back', l), self.cancelRename, 'tsem-ghost') ]) : null,
+					el('div', 'tsem-dctl', [
+						chip(x.online ? 'ok' : 'mute', T(x.online ? 'devices_online' : 'devices_offline', l)),
+						h('label', { class: 'tsem-switch' }, [ h('input', { attrs: { 'data-mac': x.mac, type: 'checkbox' }, domProps: { checked: !!x.listed }, on: { change: function(e) { self.toggleDevice(x.mac, e.target.checked); } } }), el('span', 'tsem-slider', '') ])
+					])
+				]);
+			})) : el('div', 'tsem-hint', T('devices_none', l)),
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-dev-refresh', type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: function() { self.loadDevices(); } } }, T('devices_refresh', l)) ]),
+			ihint('devices', T('devices_noname_hint', l)),
+			row(T('devices_mac', l), h('input', { class: 'tsem-select', attrs: { id: 'tsem-dev-mac', type: 'text', maxlength: '17', autocomplete: 'off', placeholder: 'aa:bb:cc:dd:ee:ff' }, domProps: { value: self.dmac }, on: { input: function(e) { self.dmac = e.target.value; } } })),
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-dev-add', type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: self.addDevice } }, T('devices_add', l)) ]),
+			dsplit ? null : el('div', 'tsem-msg', T('devices_note', l)),
+			ihint('devices', T('devices_hint', l))
+		], 'devices'));
+		var sv = !!(st && st.serve === 'on');
+		kids.push(card(T('serve', l), [
+			el('div', 'tsem-msg', T(sv ? 'serve_state_on' : 'serve_state_off', l), { id: 'tsem-serve-state' }),
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-serve', type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: self.toggleServe } }, T(sv ? 'serve_off' : 'serve_on', l)) ]),
+			ihint('serve', T('serve_hint', l))
+		], 'serve'));
+		function modeCard() { return card(T('change_mode', l), [
 			el('div', 'tsem-tiles', [
 				tile('german', 'tsem-btn-german', T('mode.german', l), T('tile.german', l), self.toGerman),
+				tile('split', 'tsem-btn-split', T('mode.split', l), T('tile.split', l), self.toSplit),
 				tile('direct', 'tsem-btn-direct', T('mode.direct', l), T('tile.direct', l), self.toDirect),
 				tile('blocked', 'tsem-btn-blocked', T('mode.blocked', l), T('tile.blocked', l), self.toBlocked)
 			]),
@@ -479,9 +635,9 @@ return {
 				el('span', '', T('direct_timer', l).replace('{t}', new Date(st.direct_until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })).replace('{m}', st.direct_return === 'blocked' ? T('mode.blocked', l) : T('mode.german', l))),
 				h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-keepdirect', type: 'button' }, on: { click: self.keepDirect } }, T('direct_timer_cancel', l))
 			]) : null,
-			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-failnow', type: 'button', disabled: (self.busy || !(st && st.mode === 'german')) ? 'disabled' : null }, on: { click: self.failNow } }, T('test_failover', l)) ]),
-			el('div', 'tsem-hint', T('test_failover_hint', l))
-		]));
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-failnow', type: 'button', disabled: (self.busy || !(st && (st.mode === 'german' || st.mode === 'split'))) ? 'disabled' : null }, on: { click: self.failNow } }, T('test_failover', l)) ]),
+			ihint('mode', T('test_failover_hint', l))
+		], 'mode'); }
 
 		if (has) {
 			var cap = (st.node_list && st.node_list.length) ? st.node_list.map(function(n) { return [ n.rank === 1 ? T('primary', l) : n.rank === 2 ? T('secondary', l) : T('fallback', l) + ' ' + (n.rank - 2), n.ip, n.probe ]; }) : [ [ T('primary', l), st.primary, st.primary_probe ], [ T('secondary', l), (st.secondary && st.secondary !== 'none') ? st.secondary : '', st.secondary_probe ] ];
@@ -499,7 +655,7 @@ return {
 					]),
 					row(T('failover_policy', l), st.failover), row(T('return_wait', l), Logic.returnWaitText(st, l))
 				]),
-				card(T('hw', l), [ row(T('hw', l), Logic.hwText(st, l), st.hw_match === 'no') ])
+				card(T('hw', l), [ row(T('hw', l), Logic.hwText(st, l), st.hw_match === 'no'), ihint('hw', T('hw_hint', l)) ], 'hw')
 			]));
 		}
 
@@ -522,9 +678,9 @@ return {
 				rows.push(row(T('notify_fb_server', l), inp('tsem-nfbserver', 'fb_server', n.fallback_server ? T('notify_keep', l) : 'http://192.168.1.10:8098')));
 				rows.push(row(T('notify_fb_token', l), inp('tsem-nfbtoken', 'fb_token', n.fallback_token ? T('notify_keep', l) : '', 'password')));
 			}
-			rows.push(el('div', 'tsem-hint', T('notify_hint', l)));
+			rows.push(ihint('notify', T('notify_hint', l)));
 			rows.push(el('div', 'tsem-actions', [ btn('tsem-btn-nsave', T('notify_save', l), self.saveNotify, 'tsem-primary'), btn('tsem-btn-ntest', T('notify_test', l), self.testNotify, 'tsem-ghost') ].concat(n.fallback_server ? [ btn('tsem-btn-nclear', T('notify_clear_fb', l), self.clearNotifyFallback, 'tsem-ghost') ] : [])));
-			return card(T('notify', l), rows);
+			return card(T('notify', l), rows, 'notify');
 		}
 		kids.push(timelineCard());
 		kids.push(card(T('settings', l), [
@@ -537,7 +693,7 @@ return {
 				h('option', { attrs: { value: 'last', selected: self.sel.hw_at_boot !== 'switch' ? 'selected' : null } }, T('hw_boot_last', l)),
 				h('option', { attrs: { value: 'switch', selected: self.sel.hw_at_boot === 'switch' ? 'selected' : null } }, T('hw_boot_switch', l))
 			])),
-			el('div', 'tsem-hint', T('hw_boot_hint', l)),
+			ihint('settings', T('hw_boot_hint', l)),
 			row(T('label_mode', l), h('input', { class: 'tsem-select', attrs: { id: 'tsem-modelabel', type: 'text', maxlength: '20', placeholder: 'EXIT' }, domProps: { value: self.sel.mode_label }, on: { input: function(e) { self.sel.mode_label = e.target.value; } } })),
 			el('div', 'tsem-sub', [
 				el('div', 'tsem-sub-h', T('subnets_edit', l)),
@@ -550,7 +706,7 @@ return {
 				}) : [ el('div', 'tsem-hint', T('nets_none', l)) ])
 			]),
 			el('div', 'tsem-actions', [ btn('tsem-btn-save', T('save', l), self.save, 'tsem-primary') ])
-		]));
+		], 'settings'));
 		kids.push(notifyCard());
 		var prm = Logic.paramRows(self.config, l).map(function(r) { return row(r[0], r[1]); });
 		if (prm.length) kids.push(h('details', { class: 'tsem-card' }, [ h('summary', { class: 'tsem-h tsem-sum' }, T('params', l)) ].concat(prm)));

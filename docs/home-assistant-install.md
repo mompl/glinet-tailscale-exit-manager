@@ -54,8 +54,9 @@ Manual checks (record the result of each; an unexecuted line is NOT PASS):
 | Check | Expected | Result |
 |---|---|---|
 | Switch ON in HA | `tsem status` mode german, source `ha`, guard german (kill switch active) | |
-| Switch OFF in HA | mode direct, guard open, only because you pressed it | |
-| Change on the router GUI / hardware switch | HA shows the new state within the polling interval (15 s) | |
+| Switch OFF in HA | mode direct, only because you pressed it (guard open with an empty split list; devices on the list stay blocked, `scope=split`) | |
+| Set SPLIT or BLOCKED on the router GUI | `sensor.…_operating_mode` shows `split` / `blocked`, the mode switch shows *unknown*, *requested mode reached* is on for SPLIT | |
+| Change on the router GUI / hardware switch (ON = EXIT, OFF = SPLIT, it always wins, also out of DIRECT or BLOCKED) | HA shows the new state within the polling interval (15 s) | |
 | **Router unreachable** (unplug the Wyse's LAN or stop polling: e.g. block 10.20.0.1 for the HA) | entities `unavailable`, `controller_connection` = off, **router mode unchanged, kill switch unchanged, never DIRECT** | |
 | **HA restart** | after the restart HA reads the status; no mode change appears in `tsem events` | |
 | **Router restart** | HA recovers by itself; router comes back in its saved mode (guard blocks until the saved mode is applied); no DIRECT from HA | |

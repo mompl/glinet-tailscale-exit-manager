@@ -43,6 +43,13 @@ _fams() { echo 4; if _v6_kernel; then echo 6; fi; }
 _ipcmd() { if [ "$1" = 4 ]; then echo iptables; else echo ip6tables; fi; }
 _restore_cmd() { if [ "$1" = 4 ]; then echo iptables-restore; else echo ip6tables-restore; fi; }
 
+# split mode (v1.3): marks outside the bits tailscale uses (0xff0000, and 0xff00 in one chain of some builds)
+_SPLIT_MARK=0x1000000
+_SPLIT_MASK=0xf000000
+# is the mode split? read from the intent file (the single source of truth), once per entry point (_SC)
+# DIRECT with a non-empty device list uses the same scope (listed devices held, everybody else direct), see docs/rc/split.md (DIRECT keeps the list closed)
+_scope_split() { [ -n "${_SC+x}" ] || _SC=$(intent_mode_peek); case $_SC in split) return 0 ;; direct) [ -n "$TSEM_SPLIT_MACS" ] ;; *) return 1 ;; esac; }
+
 _tmo_form=''
 _tmo() { # _tmo SECONDS cmd...
 	_t=$1; shift
@@ -60,6 +67,23 @@ _tmo() { # _tmo SECONDS cmd...
 
 # ---------------------------------------------------------------- rule text
 
+# split mode (v1.3): the same rules as the full guard, but only for the listed devices (matched by MAC). A device is held in the protected state;
+# every other packet leaves the chain unmatched, so the router and all other devices stay on their normal path. The marker rule without a target is
+# how be_guard_get tells the two scopes apart.
+_g_fw_one() { # state "extra match" (the family variables _tn and _as are set by the caller)
+	for _l in $TSEM_LAN_IFACES; do
+		if [ "$1" = german ]; then
+			echo "-A TSEM_FWD -i $_l${2:+ $2} -o $TSEM_TS_IFACE -j RETURN"
+			for _x in $TSEM_ALLOW_OUT_IFACES; do echo "-A TSEM_FWD -i $_l${2:+ $2} -o $_x -j RETURN"; done
+		else
+			echo "-A TSEM_FWD -i $_l${2:+ $2} -o $TSEM_TS_IFACE -d $_tn -j RETURN"
+			for _s in $_as; do echo "-A TSEM_FWD -i $_l${2:+ $2} -o $TSEM_TS_IFACE -d $_s -j RETURN"; done
+		fi
+		for _x in $TSEM_LAN_IFACES; do echo "-A TSEM_FWD -i $_l${2:+ $2} -o $_x -j RETURN"; done
+		echo "-A TSEM_FWD -i $_l${2:+ $2} -m comment --comment tsem:$1 -j REJECT"
+	done
+}
+
 _g_fw_rules() { # family state
 	if [ "$1" = 4 ]; then _tn=$TSEM_TAILNET4 _as=$TSEM_ALLOW_SUBNETS4
 	else _tn=$TSEM_TAILNET6 _as=$TSEM_ALLOW_SUBNETS6; fi
@@ -68,17 +92,25 @@ _g_fw_rules() { # family state
 	echo '-F TSEM_FWD'
 	if [ "$2" = open ]; then
 		echo '-A TSEM_FWD -m comment --comment tsem:open -j RETURN'
+	elif _scope_split; then
+		echo '-A TSEM_FWD -m comment --comment tsem:scope-split'
+		# the state is carried by this rule too: with an empty list there is no REJECT rule that could carry it
+		echo "-A TSEM_FWD -m comment --comment tsem:$2"
+		for _m in $TSEM_SPLIT_MACS; do _g_fw_one "$2" "-m mac --mac-source $_m"; done
 	else
-		for _l in $TSEM_LAN_IFACES; do
-			if [ "$2" = german ]; then
-				echo "-A TSEM_FWD -i $_l -o $TSEM_TS_IFACE -j RETURN"
-				for _x in $TSEM_ALLOW_OUT_IFACES; do echo "-A TSEM_FWD -i $_l -o $_x -j RETURN"; done
-			else
-				echo "-A TSEM_FWD -i $_l -o $TSEM_TS_IFACE -d $_tn -j RETURN"
-				for _s in $_as; do echo "-A TSEM_FWD -i $_l -o $TSEM_TS_IFACE -d $_s -j RETURN"; done
-			fi
-			for _x in $TSEM_LAN_IFACES; do echo "-A TSEM_FWD -i $_l -o $_x -j RETURN"; done
-			echo "-A TSEM_FWD -i $_l -m comment --comment tsem:$2 -j REJECT"
+		_g_fw_one "$2" ''
+	fi
+	echo COMMIT
+}
+
+# split mode: the packets of the listed devices get the mark that the policy-routing rules act on (mangle PREROUTING, before the routing decision)
+_g_mark_rules() { # family state
+	echo '*mangle'
+	echo ':TSEM_MARK - [0:0]'
+	echo '-F TSEM_MARK'
+	if [ "$2" != open ] && _scope_split; then
+		for _m in $TSEM_SPLIT_MACS; do
+			for _l in $TSEM_LAN_IFACES; do echo "-A TSEM_MARK -i $_l -m mac --mac-source $_m -j MARK --set-xmark $_SPLIT_MARK/$_SPLIT_MASK"; done
 		done
 	fi
 	echo COMMIT
@@ -90,7 +122,15 @@ _g_nat_rules() { # state (IPv4 only)
 	echo '-F TSEM_DNS'
 	echo ':TSEM_DNS_OUT - [0:0]'
 	echo '-F TSEM_DNS_OUT'
-	if [ "$1" != open ] && [ -n "$TSEM_DNS_REDIRECT" ]; then
+	if [ "$1" != open ] && _scope_split; then
+		# split: the DNS of the listed devices goes straight to a resolver behind the exit node (the router resolver is direct)
+		_nr=${TSEM_DNS_REDIRECT:-$TSEM_DNS_ROUTER}
+		if [ -n "$_nr" ]; then
+			for _m in $TSEM_SPLIT_MACS; do for _l in $TSEM_LAN_IFACES; do for _p in udp tcp; do
+				echo "-A TSEM_DNS -i $_l -m mac --mac-source $_m -p $_p --dport 53 ! -d $_nr -j DNAT --to-destination $_nr"
+			done; done; done
+		fi
+	elif [ "$1" != open ] && [ -n "$TSEM_DNS_REDIRECT" ]; then
 		for _l in $TSEM_LAN_IFACES; do
 			for _p in udp tcp; do
 				echo "-A TSEM_DNS -i $_l -p $_p --dport 53 ! -d $TSEM_DNS_REDIRECT -j DNAT --to-destination $TSEM_DNS_REDIRECT"
@@ -103,7 +143,7 @@ _g_nat_rules() { # state (IPv4 only)
 	# resolvers 103.100.x unreachable). Every router-own port-53 query is therefore redirected to a resolver
 	# that is reachable through the exit node (TSEM_DNS_ROUTER). In BLOCKED the redirected query still has no
 	# way out (TSEM_OUT rejects it), so this never opens anything. DIRECT leaves the chain empty.
-	if [ "$1" != open ] && [ -n "$TSEM_DNS_ROUTER" ]; then
+	if [ "$1" != open ] && [ -n "$TSEM_DNS_ROUTER" ] && ! _scope_split; then
 		echo "-A TSEM_DNS_OUT -m mark --mark $TSEM_UNDERLAY_MARK -j RETURN"
 		echo '-A TSEM_DNS_OUT -d 127.0.0.0/8 -j RETURN'
 		echo "-A TSEM_DNS_OUT -d $TSEM_TAILNET4 -j RETURN"
@@ -117,7 +157,7 @@ _g_nat_rules() { # state (IPv4 only)
 }
 
 _out_want() { # state -> state the OUTPUT chain must have
-	if [ "$TSEM_OUT_GUARD" = on ]; then echo "$1"; else echo open; fi
+	if [ "$TSEM_OUT_GUARD" = on ] && ! _scope_split; then echo "$1"; else echo open; fi
 }
 
 _g_out_rules() { # family state  (state already passed through _out_want)
@@ -234,7 +274,7 @@ _rt_stray_del() {
 	return 0
 }
 
-_rt_on() {
+_rtg_on() {
 	_rt_stray_del
 	[ "$TSEM_RT_GUARD" = on ] || return 0
 	_p2=$((TSEM_RULE_PRIO + 10))
@@ -248,7 +288,7 @@ _rt_on() {
 	done
 }
 
-_rt_off() {
+_rtg_off() {
 	_rt_stray_del
 	_p2=$((TSEM_RULE_PRIO + 10))
 	for _f in $(_fams); do
@@ -264,7 +304,7 @@ _rt_off() {
 	return 0
 }
 
-_rt_state() { # -> all|none|partial
+_rtg_state() { # -> all|none|partial
 	[ "$TSEM_RT_GUARD" = on ] || { echo n/a; return; }
 	_p2=$((TSEM_RULE_PRIO + 10)) _have=0 _miss=0
 	for _f in $(_fams); do
@@ -275,6 +315,82 @@ _rt_state() { # -> all|none|partial
 		done
 	done
 	if [ "$_miss" -eq 0 ]; then echo all; elif [ "$_have" -eq 0 ]; then echo none; else echo partial; fi
+}
+
+# ---- split mode: layer 1 by mark instead of by interface (v1.3). The packets of the listed devices carry the mark (TSEM_MARK):
+#   P-22  unmarked  lookup <ts table> suppress_prefixlength 0   tailnet and subnet routes still work for everybody else
+#   P-20  unmarked  lookup main                                  everybody else (and the router itself) is direct, never through the exit node
+#   P     marked    lookup main suppress_prefixlength 0          the listed devices: connected routes only, no default route of the main table
+#   P+10  marked    prohibit                                      ... and nothing else
+# Marked packets reach tailscale's own "lookup 52" (priority 5270) first, so they use the tunnel when an exit node is selected and are prohibited
+# otherwise, exactly like the full guard does for every LAN device.
+_rulex_has() { # family prio kind(iif|fwmark) word[,word...]: a rule at that priority with that selector kind that contains ALL the words
+	ip -"$1" rule show 2>/dev/null | awk -v p="$2:" -v kind="$3" -v w="$4" '
+		BEGIN { n = split(w, W, ",") }
+		$1 == p { has = 0; ok = 1
+			for (k = 2; k <= NF; k++) if ($k == kind) has = 1
+			for (j = 1; j <= n; j++) { f = 0; for (k = 2; k <= NF; k++) if ($k == W[j]) f = 1; if (!f) ok = 0 }
+			if (has && ok) found = 1 }
+		END { exit !found }'
+}
+_rts_deny_has() { # family prio
+	_rulex_has "$1" "$2" fwmark prohibit || _rulex_has "$1" "$2" fwmark unreachable || _rulex_has "$1" "$2" fwmark blackhole
+}
+_rts_deny_add() { # family prio
+	case $TSEM_RT_DENY in auto) _da_list="prohibit unreachable blackhole" ;; *) _da_list=$TSEM_RT_DENY ;; esac
+	for _da in $_da_list; do
+		ip -"$1" rule add fwmark "$_SPLIT_MARK/$_SPLIT_MASK" priority "$2" "$_da" 2>/dev/null && _rts_deny_has "$1" "$2" && return 0
+	done
+	return 1
+}
+_rts_on() {
+	_pa=$((TSEM_RULE_PRIO - 22)) _pb=$((TSEM_RULE_PRIO - 20)) _p2=$((TSEM_RULE_PRIO + 10))
+	for _f in $(_fams); do
+		_rulex_has "$_f" "$_pa" fwmark "suppress_prefixlength,$TSEM_TS_TABLE" ||
+			ip -"$_f" rule add fwmark "0x0/$_SPLIT_MASK" priority "$_pa" lookup "$TSEM_TS_TABLE" suppress_prefixlength 0 || return 1
+		_rulex_has "$_f" "$_pb" fwmark main ||
+			ip -"$_f" rule add fwmark "0x0/$_SPLIT_MASK" priority "$_pb" lookup main || return 1
+		_rulex_has "$_f" "$TSEM_RULE_PRIO" fwmark suppress_prefixlength ||
+			ip -"$_f" rule add fwmark "$_SPLIT_MARK/$_SPLIT_MASK" priority "$TSEM_RULE_PRIO" lookup main suppress_prefixlength 0 || return 1
+		_rts_deny_has "$_f" "$_p2" || _rts_deny_add "$_f" "$_p2" || return 1
+	done
+}
+_rts_off() {
+	_pa=$((TSEM_RULE_PRIO - 22)) _pb=$((TSEM_RULE_PRIO - 20)) _p2=$((TSEM_RULE_PRIO + 10))
+	for _f in $(_fams); do
+		while _rulex_has "$_f" "$_pa" fwmark "suppress_prefixlength,$TSEM_TS_TABLE"; do ip -"$_f" rule del fwmark "0x0/$_SPLIT_MASK" priority "$_pa" || return 1; done
+		while _rulex_has "$_f" "$_pb" fwmark main; do ip -"$_f" rule del fwmark "0x0/$_SPLIT_MASK" priority "$_pb" || return 1; done
+		while _rulex_has "$_f" "$TSEM_RULE_PRIO" fwmark suppress_prefixlength; do ip -"$_f" rule del fwmark "$_SPLIT_MARK/$_SPLIT_MASK" priority "$TSEM_RULE_PRIO" || return 1; done
+		while _rts_deny_has "$_f" "$_p2"; do ip -"$_f" rule del fwmark "$_SPLIT_MARK/$_SPLIT_MASK" priority "$_p2" || return 1; done
+	done
+	return 0
+}
+_rts_state() { # -> all|none|partial (split rules only)
+	_pa=$((TSEM_RULE_PRIO - 22)) _pb=$((TSEM_RULE_PRIO - 20)) _p2=$((TSEM_RULE_PRIO + 10)) _have=0 _miss=0
+	for _f in $(_fams); do
+		if _rulex_has "$_f" "$_pa" fwmark "suppress_prefixlength,$TSEM_TS_TABLE"; then _have=$((_have + 1)); else _miss=$((_miss + 1)); fi
+		if _rulex_has "$_f" "$_pb" fwmark main; then _have=$((_have + 1)); else _miss=$((_miss + 1)); fi
+		if _rulex_has "$_f" "$TSEM_RULE_PRIO" fwmark suppress_prefixlength; then _have=$((_have + 1)); else _miss=$((_miss + 1)); fi
+		if _rts_deny_has "$_f" "$_p2"; then _have=$((_have + 1)); else _miss=$((_miss + 1)); fi
+	done
+	if [ "$_miss" -eq 0 ]; then echo all; elif [ "$_have" -eq 0 ]; then echo none; else echo partial; fi
+}
+
+# the rules of the current scope, and the removal of the other scope's rules AFTER the new ones are in place (never a window)
+_rt_on() {
+	[ "$TSEM_RT_GUARD" = on ] || return 0
+	if _scope_split; then _rts_on || return 1; _rtg_off || return 1
+	else _rtg_on || return 1; _rts_off || return 1; fi
+}
+_rt_off() { _rtg_off || return 1; _rts_off; }
+_rt_state() { # -> all|none|partial  (all = exactly the rules of the current scope, nothing of the other one)
+	[ "$TSEM_RT_GUARD" = on ] || { echo n/a; return; }
+	_rsg=$(_rtg_state) _rss=$(_rts_state)
+	if _scope_split; then
+		if [ "$_rss" = all ] && [ "$_rsg" = none ]; then echo all; elif [ "$_rss" = none ] && [ "$_rsg" = none ]; then echo none; else echo partial; fi
+	else
+		if [ "$_rsg" = all ] && [ "$_rss" = none ]; then echo all; elif [ "$_rsg" = none ] && [ "$_rss" = none ]; then echo none; else echo partial; fi
+	fi
 }
 
 # --------------------------------------------------------------- fast path
@@ -325,6 +441,20 @@ _sum_file() { echo "$TSEM_RUN_DIR/fwsum.$1"; }
 _fw_dump() { _ipt "$(_ipcmd "$1")" -S TSEM_FWD 2>/dev/null; }
 _out_dump() { _ipt "$(_ipcmd "$1")" -S TSEM_OUT 2>/dev/null; }
 _out_sum_file() { echo "$TSEM_RUN_DIR/outsum.$1"; }
+_mark_sum_file() { echo "$TSEM_RUN_DIR/marksum.$1"; }
+_mark_dump() { _ipt "$(_ipcmd "$1")" -t mangle -S TSEM_MARK 2>/dev/null; }
+# split mode: does the mark chain hold exactly what the scope wants (one rule per device and LAN interface, hooked first, unchanged)?
+_mark_ok() { # family state
+	_mo_n=$(_mark_dump "$1" | grep -c -- '-j MARK')
+	_mo_w=0
+	if [ "$2" != open ] && _scope_split; then
+		for _mo_m in $TSEM_SPLIT_MACS; do for _mo_l in $TSEM_LAN_IFACES; do _mo_w=$((_mo_w + 1)); done; done
+	fi
+	[ "$_mo_n" -eq "$_mo_w" ] || return 1
+	[ "$_mo_w" -gt 0 ] || return 0
+	_hook_ok "$(_ipcmd "$1")" mangle PREROUTING TSEM_MARK || return 1
+	[ ! -f "$(_mark_sum_file "$1")" ] || [ "$(_mark_dump "$1" | md5sum | cut -c1-32)" = "$(cat "$(_mark_sum_file "$1")")" ]
+}
 
 _fw_apply() { # state
 	_af=$(_fams)
@@ -335,6 +465,9 @@ _fw_apply() { # state
 		_hook_ensure "$(_ipcmd "$_f")" filter FORWARD TSEM_FWD || return 1
 		_g_out_rules "$_f" "$(_out_want "$1")" | "$(_restore_cmd "$_f")" -w 5 -n || return 1
 		_hook_ensure "$(_ipcmd "$_f")" filter OUTPUT TSEM_OUT || return 1
+		# split mode: the marks of the listed devices (empty chain otherwise)
+		_g_mark_rules "$_f" "$1" | "$(_restore_cmd "$_f")" -w 5 -n || return 1
+		_hook_ensure "$(_ipcmd "$_f")" mangle PREROUTING TSEM_MARK || return 1
 	done
 	# DNS redirect chain (IPv4). Always (re)written so config changes take effect.
 	_g_nat_rules "$1" | iptables-restore -w 5 -n || return 1
@@ -344,6 +477,7 @@ _fw_apply() { # state
 	for _f in $_af; do
 		_fw_dump "$_f" | md5sum | cut -c1-32 >"$(_sum_file "$_f")"
 		_out_dump "$_f" | md5sum | cut -c1-32 >"$(_out_sum_file "$_f")"
+		_mark_dump "$_f" | md5sum | cut -c1-32 >"$(_mark_sum_file "$_f")"
 	done
 	return 0
 }
@@ -353,12 +487,18 @@ _chain_state() { # family chain parent sumfile -> open|german|blocked|none|incon
 	_ipt "$_c" -S "$2" >/dev/null 2>&1 || { echo none; return; }
 	_hook_ok "$_c" filter "$3" "$2" || { echo inconsistent; return; }
 	_st=$(_ipt "$_c" -S "$2" 2>/dev/null | sed -n 's/.*--comment "\{0,1\}\(tsem:[a-z]*\)"\{0,1\}.*/\1/p' | sort -u)
+	# the split marker rule: this chain protects the listed devices only
+	_sc=all
+	case $_st in *tsem:scope*) _sc=split; _st=$(printf '%s\n' "$_st" | grep -v '^tsem:scope$') ;; esac
 	case $_st in
 	tsem:open) _r=open ;;
 	tsem:german) _r=german ;;
 	tsem:blocked) _r=blocked ;;
 	*) echo inconsistent; return ;;
 	esac
+	if [ "$_r" != open ]; then
+		if _scope_split; then [ "$_sc" = split ] || { echo inconsistent; return; }; else [ "$_sc" = all ] || { echo inconsistent; return; }; fi
+	fi
 	# tamper/drift: chain content must equal what we applied (when we know it)
 	if [ -f "$4" ] && [ "$(_ipt "$_c" -S "$2" 2>/dev/null | md5sum | cut -c1-32)" != "$(cat "$4")" ]; then
 		echo inconsistent
@@ -371,6 +511,7 @@ _fw_state() { _chain_state "$1" TSEM_FWD FORWARD "$(_sum_file "$1")"; }
 _out_state() { _chain_state "$1" TSEM_OUT OUTPUT "$(_out_sum_file "$1")"; }
 
 be_guard_get() {
+	_SC=$(intent_mode_peek)
 	_g4=$(_fw_state 4)
 	_g=$_g4
 	_gf=$(_fams)
@@ -388,16 +529,23 @@ be_guard_get() {
 	for _f in $_gf; do
 		[ "$(_out_state "$_f")" = "$(_out_want "$_g")" ] || { echo inconsistent; return 0; }
 	done
+	for _f in $_gf; do
+		_mark_ok "$_f" "$_g" || { echo inconsistent; return 0; }
+	done
 	_rs=$(_rt_state)
 	case $_g in
 	open) [ "$_rs" = none ] || [ "$_rs" = n/a ] || { echo inconsistent; return 0; } ;;
 	*) [ "$_rs" = all ] || [ "$_rs" = n/a ] || { echo inconsistent; return 0; } ;;
 	esac
-	if [ -n "$TSEM_DNS_REDIRECT" ] && [ "$_g" != open ]; then
+	if [ "$_g" != open ] && _scope_split && [ -n "$TSEM_SPLIT_MACS" ] && [ -n "${TSEM_DNS_REDIRECT:-$TSEM_DNS_ROUTER}" ]; then
 		_hook_ok iptables nat PREROUTING TSEM_DNS &&
 			_ipt iptables -t nat -S TSEM_DNS 2>/dev/null | grep -q -- '-j DNAT' || { echo inconsistent; return 0; }
 	fi
-	if [ -n "$TSEM_DNS_ROUTER" ] && [ "$_g" != open ]; then
+	if [ -n "$TSEM_DNS_REDIRECT" ] && [ "$_g" != open ] && ! _scope_split; then
+		_hook_ok iptables nat PREROUTING TSEM_DNS &&
+			_ipt iptables -t nat -S TSEM_DNS 2>/dev/null | grep -q -- '-j DNAT' || { echo inconsistent; return 0; }
+	fi
+	if [ -n "$TSEM_DNS_ROUTER" ] && [ "$_g" != open ] && ! _scope_split; then
 		_hook_ok iptables nat OUTPUT TSEM_DNS_OUT &&
 			_ipt iptables -t nat -S TSEM_DNS_OUT 2>/dev/null | grep -q -- '-j DNAT' || { echo inconsistent; return 0; }
 	fi
@@ -406,6 +554,7 @@ be_guard_get() {
 
 be_guard_set() {
 	case $1 in open | german | blocked) ;; *) return 1 ;; esac
+	_SC=$(intent_mode_peek)
 	[ -n "$TSEM_LAN_IFACES" ] || { log "TSEM_LAN_IFACES is empty"; return 1; }
 	if _v6_kernel && ! _have_v6; then
 		# a protected mode cannot be guaranteed without ip6tables (fail closed), but DIRECT must always be reachable: there is
@@ -427,7 +576,8 @@ be_guard_set() {
 		_fw_apply "$1" || return 1
 	fi
 	[ "$(be_guard_get)" = "$1" ] || { log "guard verification failed (wanted $1, kernel says $(be_guard_get))"; return 1; }
-	command -v dnsup_sync >/dev/null 2>&1 && dnsup_sync "$1"
+	# split mode: the router itself is direct, so its resolver keeps its own upstream
+	command -v dnsup_sync >/dev/null 2>&1 && dnsup_sync "$(_scope_split && echo open || echo "$1")"
 	return 0
 }
 
@@ -443,6 +593,10 @@ be_guard_remove() {
 		_ipt "$_c" -F TSEM_OUT 2>/dev/null
 		_ipt "$_c" -X TSEM_OUT 2>/dev/null
 		rm -f "$(_out_sum_file "$_f")"
+		_hook_remove "$_c" mangle PREROUTING TSEM_MARK
+		_ipt "$_c" -t mangle -F TSEM_MARK 2>/dev/null
+		_ipt "$_c" -t mangle -X TSEM_MARK 2>/dev/null
+		rm -f "$(_mark_sum_file "$_f")"
 	done
 	_hook_remove iptables nat PREROUTING TSEM_DNS
 	_hook_remove iptables nat OUTPUT TSEM_DNS_OUT
@@ -463,6 +617,40 @@ be_exit_set() {
 	none) _tsc set --exit-node= ;;
 	*) valid_ip4 "$1" || return 1; _tsc set --exit-node="$1" ;;
 	esac
+}
+
+# Split mode: make the listed devices take their new path at once. A tracked connection keeps its old path (and a fast path may keep forwarding it
+# without looking at any rule), so the connections of the changed devices are forgotten. Without the conntrack tool everything is flushed.
+_dev_ips() { # MAC -> its addresses from the neighbour tables
+	ip neigh show 2>/dev/null | awk -v m="$1" 'tolower($0) ~ m { print $1 }'
+}
+be_dev_flush() { # "MAC MAC ...": the old and the new list, duplicates do not matter
+	[ -n "$(echo $1)" ] || return 0
+	if command -v conntrack >/dev/null 2>&1; then
+		for _fm in $1; do
+			for _fi in $(_dev_ips "$_fm"); do
+				conntrack -D -s "$_fi" >/dev/null 2>&1
+				conntrack -D -d "$_fi" >/dev/null 2>&1
+			done
+		done
+	elif [ -w /proc/net/nf_conntrack ]; then
+		echo f >/proc/net/nf_conntrack 2>/dev/null
+	fi
+	return 0
+}
+
+# Serve mode: does this router offer itself as an exit node? (the advertised routes in the prefs contain 0.0.0.0/0)
+be_serve_set() {
+	case $1 in
+	on) _tsc set --advertise-exit-node=true ;;
+	off) _tsc set --advertise-exit-node=false ;;
+	*) return 1 ;;
+	esac
+}
+be_serve_get() {
+	_sp=$(_tsc debug prefs 2>/dev/null) || { echo unavailable; return 0; }
+	[ -n "$_sp" ] || { echo unavailable; return 0; }
+	case $_sp in *'"0.0.0.0/0"'*) echo on ;; *) echo off ;; esac
 }
 
 # Reads the active exit node from `tailscale status --json` (ExitNodeStatus),
@@ -593,9 +781,15 @@ be_probe_detail() { cat "$TSEM_RUN_DIR/probe.detail" 2>/dev/null; }
 _pe_save() { mkdir -p "$TSEM_RUN_DIR" 2>/dev/null; printf '%s\n' "$1" >"$TSEM_RUN_DIR/probe.detail" 2>/dev/null; return 0; }
 
 be_probe_egress() {
+	# split mode: the router itself is direct, so a plain request would never touch the exit node. The probe is bound to the tunnel interface: the lookup with
+	# that output interface skips the main table (its default route leads elsewhere) and reaches tailscale's table 52, the same path the listed devices use.
+	_SC=$(intent_mode_peek)
+	_pe_if=""; ! _scope_split || _pe_if=$TSEM_TS_IFACE
 	if [ -n "$TSEM_PROBE_CMD" ]; then
+		if [ -n "$_pe_if" ]; then TSEM_PROBE_IFACE=$_pe_if; export TSEM_PROBE_IFACE; else unset TSEM_PROBE_IFACE; fi
 		_tmo $((TSEM_PROBE_TIMEOUT + 5)) "$TSEM_PROBE_CMD" >/dev/null 2>&1
 		_pe_c=$?
+		unset TSEM_PROBE_IFACE
 		_pe_save "cmd=$(_pe_class "$_pe_c")"
 		return "$_pe_c"
 	fi
@@ -607,8 +801,10 @@ be_probe_egress() {
 		for _u in $TSEM_PROBE_URLS; do
 			_pe_h=${_u#*://}
 			_pe_h=${_pe_h%%/*}
-			if command -v curl >/dev/null 2>&1; then
-				curl -fsS -o /dev/null --connect-timeout "$TSEM_PROBE_TIMEOUT" --max-time $((TSEM_PROBE_TIMEOUT + 2)) "$_u" >/dev/null 2>&1
+			if [ -n "$_pe_if" ] && ! command -v curl >/dev/null 2>&1; then
+				_pe_c=127 _pe_k=split-needs-curl
+			elif command -v curl >/dev/null 2>&1; then
+				curl ${_pe_if:+--interface "$_pe_if"} -fsS -o /dev/null --connect-timeout "$TSEM_PROBE_TIMEOUT" --max-time $((TSEM_PROBE_TIMEOUT + 2)) "$_u" >/dev/null 2>&1
 				_pe_c=$?
 				_pe_k=$(_pe_class "$_pe_c")
 			elif command -v uclient-fetch >/dev/null 2>&1; then
@@ -631,6 +827,8 @@ be_probe_egress() {
 }
 
 be_probe_dns() {
+	# split mode: the router resolves directly and the devices on the list use a resolver behind the exit node; there is nothing to check here
+	_SC=$(intent_mode_peek); if _scope_split; then return 0; fi
 	[ -n "$TSEM_DNS_PROBE_HOST" ] || return 0
 	_o=$(_tmo 8 nslookup "$TSEM_DNS_PROBE_HOST" 2>/dev/null) || return 1
 	printf '%s\n' "$_o" | awk '/^Name:/ { n = 1 } n && /^Address/ && /[0-9a-fA-F]/ { f = 1 } END { exit !f }'

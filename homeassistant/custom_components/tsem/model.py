@@ -12,7 +12,12 @@ def derive(st: dict) -> dict:
     state = st.get("state", "UNKNOWN")
     mode = st.get("mode", "none")
     guard = st.get("guard", "none")
-    reached = (state in ("PRIMARY_ACTIVE", "SECONDARY_ACTIVE")) if mode == "german" else (mode == "direct" and state == "DISABLED" and guard == "open")
+    # DIRECT with a device list keeps the listed devices blocked (guard blocked, scope split); that is the DIRECT of 1.3
+    held = guard == "blocked" and st.get("scope") == "split"
+    if mode in ("german", "split"):
+        reached = state in ("PRIMARY_ACTIVE", "SECONDARY_ACTIVE")
+    else:
+        reached = mode == "direct" and state == "DISABLED" and (guard == "open" or held)
     active = st.get("active_exit") if state in ACTIVE_STATES else None
     if active in ("", "none"):
         active = None

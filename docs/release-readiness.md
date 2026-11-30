@@ -35,7 +35,7 @@ Scope: the confirmed defect, every use of external-command exit codes in the bac
 | IPv6 does not bypass the kill switch | `netns6_test.py` (6 scenarios) | **never executed**; needs ht-dev; t05 on the router |
 | DNS and router-own traffic leak-free | `t_rc3` DNS tests (string/evidence logic in CI); netns DNS scenarios (not in CI) | t04 |
 | remote-site routes and `masq=1` untouched | `t_masq` | acceptance masq check |
-| Physical switch ON=GERMAN, OFF=DIRECT, consistent state | `t_hook` (hook logic, concurrency, rapid toggling) | **HW only**: the GL firmware calling the hook |
+| Physical switch ON=GERMAN, OFF=DIRECT, consistent state (1.0 to 1.2; since 1.3: ON = EXIT, OFF = SPLIT, always wins, see `docs/rc/operations.md`) | `t_hook` (hook logic, concurrency, rapid toggling) | **HW only**: the GL firmware calling the hook |
 | API, LuCI GUI, native GUI bridge | `t_api`, `t_gui`, `t_native_gui`, `t_install_components` | native GUI is an undocumented firmware interface: HW |
 | Home Assistant | `homeassistant/tests` (client against the rpcd plugin and ACL, entity logic), `t_ha` | **not run in a real Home Assistant** |
 | Transactional install, backup, rollback, interrupted install | `t_install`, `t_install_components` | acceptance phases |
@@ -57,7 +57,7 @@ Scope: the confirmed defect, every use of external-command exit codes in the bac
 | R08 | DNS and router-own traffic leak-free | **PASS** locally: netns `s_dns_redirect*`, `s_router_own_*`, `s_router_underlay_dns_exception_is_opt_in`; evidence logic in `t_rc3` | NOT TESTED (t04) |
 | R09 | Fast path (SFE/offload) unloaded before the guard closes | **PASS** netns `s_rc3_fastpath_*` with simulated modules | NOT TESTED (t06, real modules) |
 | R10 | remote-site routes and `masq=1` untouched | **PASS** (`t_masq` 21, netns `s_extnet_*`, `s_masquerade_untouched_*`) | NOT TESTED |
-| R11 | Physical switch ON=GERMAN, OFF=DIRECT, consistent state | hook logic **PASS** (`t_hook` 15: on/off, unknown input ignored, trace mode, idempotence, rapid toggling, no race with API/GUI, `hw_state` recorded as an event); the hook is installed by `install.sh --replace-gl-hook` (`t_install`) | **NOT TESTED**: how the GL firmware calls `/etc/gl-switch.d/*` is unverified; software cannot read the physical position; no polling adapter exists (MT3000 only) |
+| R11 | Physical switch ON=GERMAN, OFF=DIRECT, consistent state (history; since 1.3: ON = EXIT, OFF = SPLIT, the switch always wins and decides after a reboot, still unproven on a real router) | hook logic **PASS** (`t_hook` 15: on/off, unknown input ignored, trace mode, idempotence, rapid toggling, no race with API/GUI, `hw_state` recorded as an event); the hook is installed by `install.sh --replace-gl-hook` (`t_install`) | **NOT TESTED**: how the GL firmware calls `/etc/gl-switch.d/*` is unverified; software cannot read the physical position; no polling adapter exists (MT3000 only) |
 | R12 | GL.iNet GUI: LuCI view | **PASS** (`t_gui`, `tests/gui/gui_test.js`, `t_install_components`) | NOT TESTED |
 | R13 | GL.iNet GUI: native view (undocumented firmware interface) | **PASS** logic only (`t_native_gui` 12: additive install, rollback, bundle in sync, Lua bridge executed with `texlua`, whitelist equals API plugin) | NOT TESTED; optional; firmware interface unverified |
 | R14 | API: rpcd plugin, ACL, no login refused | **PASS** (`t_api` 17) | NOT TESTED |

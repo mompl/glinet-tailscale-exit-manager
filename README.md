@@ -14,14 +14,17 @@
   <img src="assets/gui-exit.png" alt="The TSEM page in the GL.iNet web UI: Germany is active via the primary exit node" width="640">
 </p>
 
-Fail-closed exit-node manager. Your LAN either goes out through a Tailscale exit node you chose, or directly, or nowhere: it never
-silently falls back to your own internet connection.
+Fail-closed exit-node manager. Your LAN goes out through a Tailscale exit node you chose (all devices, or only the ones on your list),
+or directly, or nowhere: it never silently falls back to your own internet connection.
 
 <table>
   <tr>
+    <td align="center"><b>SPLIT: only the listed devices use the exit node</b><br><img src="assets/gui-split.png" alt="SPLIT: two devices on the list use the exit node, everything else goes direct; devices can be renamed" width="300"></td>
     <td align="center"><b>Backup node took over</b><br><img src="assets/gui-failover.png" alt="Failover: the secondary exit node is active" width="300"></td>
-    <td align="center"><b>BLOCKED: nothing leaks</b><br><img src="assets/gui-blocked.png" alt="BLOCKED: no usable exit node, traffic is blocked on purpose" width="300"></td>
-    <td align="center"><b>DIRECT</b><br><img src="assets/gui-direct.png" alt="DIRECT: normal internet, kill switch off" width="300"></td>
+    </tr>
+  <tr>
+    <td align="center"><b>BLOCKED: no device gets out</b><br><img src="assets/gui-blocked.png" alt="BLOCKED: no usable exit node, traffic is blocked on purpose" width="300"></td>
+    <td align="center"><b>DIRECT: protection off, listed devices stay blocked</b><br><img src="assets/gui-direct.png" alt="DIRECT: protection off for everyone, the devices on the list stay blocked" width="300"></td>
   </tr>
 </table>
 
@@ -31,16 +34,19 @@ on the <a href="https://mompl.github.io/glinet-tailscale-exit-manager/">project 
 
 | Mode | What happens |
 |---|---|
-| **DIRECT** | Normal internet through your WAN. Nothing is rerouted. |
 | **EXIT** (the protected mode; give it any name you like, e.g. "Germany" or "Office VPN": `--mode-label`, `TSEM_MODE_LABEL`) | All LAN traffic and the router's own traffic leave through the primary exit node. If it fails, the secondary takes over; if both fail, the router goes to BLOCKED. When the primary is healthy again it returns automatically. |
-| **BLOCKED** | Fail-closed state: no internet for the LAN and no internet for the router itself (no WAN leak). Used automatically when no exit node is usable. |
+| **SPLIT** | Only the devices on the list use the exit node (with the kill switch and the failover); every other device and the router itself go out directly. With an empty list everything goes direct (a list that is empty protects nobody). |
+| **DIRECT** | Protection off: normal internet through your WAN for the router and every other device. The devices on the split list are the exception: they stay BLOCKED and never go direct, not even in DIRECT. With an empty list DIRECT is fully open. |
+| **BLOCKED** | Nothing gets out: no internet for any device and none for the router itself (no WAN leak), the list does not matter. You can choose it by hand; it is also what the kill switch does while EXIT has no usable exit node. |
 
 Controls: GL.iNet web UI (**APPLICATIONS > Tailscale Exit Manager**), LuCI, the command line (`tsem`), Home Assistant, and the
-physical toggle switch if your router has one (optional).
+physical toggle switch if your router has one (optional). The switch has two positions, **ON = EXIT, OFF = SPLIT, and it always wins**: every move sets EXIT or SPLIT at once, also out of DIRECT or BLOCKED, and after a reboot its position decides (`TSEM_HW_AT_BOOT`, default `switch`; `last` keeps the stored mode after a reboot). A DIRECT or BLOCKED chosen by hand therefore lasts until the next move of the switch or the next reboot. Routers without a switch (GL-E5800) keep their mode. Details: `docs/rc/operations.md`.
 
-> **Status (1.2).** Version 1.1 added an ordered list of up to 8 exit nodes, push messages without Home Assistant (ntfy/webhook), configuration backup/restore and access to the router over a WAN-side admin network. Version 1.2 adds the choice of your own or the public ntfy server with access tokens, temporary DIRECT (`tsem set direct --for 1h`), a leak test, and statistics with an optional weekly message (see `CHANGELOG.md`).
+**The GL.iNet page:** the status banner comes first, then the mode selection. The active mode glows in its tile and in the banner (EXIT green, SPLIT blue, DIRECT pink-red, BLOCKED yellow) with a stripe band and a label; DIRECT and BLOCKED also get a bolt every 3 seconds. While EXIT is still connecting, the EXIT tile says "waiting" and nothing glows; the BLOCKED tile glows only when you chose BLOCKED. The long explanations hide behind an (i) button on every card (remembered in the browser), the page shows "Loading the status ..." instead of a false error, and every device in the split list can get a name of your own with the pencil (`tsem device name MAC NAME`; kept after a restart and a firmware update).
 
-> **Hardware status.** Tested in network namespaces with real kernel netfilter and on real routers: **GL.iNet GL-MT3000** (firmware 4.11.x) and **GL.iNet GL-MG1300** (firmware 4.11.1) fully; **GL-E5800 (Mudi 7)** installed and checked with a simulated client (experimental, no real Wi-Fi client yet). Other GL.iNet/OpenWrt routers may work (the installer checks the device first and
+> **Status (1.3).** Version 1.3 adds the SPLIT mode (only listed devices use the exit node), changes DIRECT so that listed devices stay blocked, lets the hardware switch choose between EXIT and SPLIT (it always wins), adds own device names and a new status banner (see `CHANGELOG.md`). Version 1.1 added an ordered list of up to 8 exit nodes, push messages without Home Assistant (ntfy/webhook), configuration backup/restore and access to the router over a WAN-side admin network. Version 1.2 adds the choice of your own or the public ntfy server with access tokens, temporary DIRECT (`tsem set direct --for 1h`), a leak test, and statistics with an optional weekly message (see `CHANGELOG.md`).
+
+> **Hardware status.** Tested in network namespaces with real kernel netfilter and on real routers: **GL.iNet GL-MT3000** (firmware 4.11.x) and **GL.iNet GL-MG1300** (firmware 4.11.x) fully; **GL-E5800 (Mudi 7)** installed and checked with a simulated client (experimental, no real Wi-Fi client yet). 1.3.0 runs on these three routers. **Not proven on a real router:** the hardware switch with the 1.3 mapping (ON = EXIT, OFF = SPLIT, always wins) and its behaviour after a reboot; the GL-X3000 is untested. Other GL.iNet/OpenWrt routers may work (the installer checks the device first and
 > refuses what it does not recognise) but are untested. See `docs/final-report.md` for exactly what has and has not been tested.
 
 > **Disclaimer: no warranty, use at your own risk.** TSEM changes the firewall and routing rules of your router. It is built to
@@ -88,6 +94,7 @@ The setup adapts to the router it runs on:
   `--no-deps` turns it off (the setup then stops and tells you which package to install).
 - **Hardware toggle button:** if the router has one and its function is not set yet, the setup sets it to the tsem hook
   (`switch-button func=tailscale-de`; uninstall removes it again). A function you chose yourself (for example VPN) is never changed.
+- **First start:** the setup starts in DIRECT and proves that the router still has Internet. The firmware reports the position of the hardware switch (if there is one) at every boot, so after the first reboot the mode follows the switch (ON = EXIT, OFF = SPLIT); a move of the switch decides at once. Until the firmware has reported a position, it is unknown.
 - **Old prototype rule `ts_block_lan_leak`** (blackholes the LAN at boot): it is only reported; `--remove-legacy-rule` removes it, or
   you are asked in an interactive run. A backup is written to `/root/network.before-ts_block_lan_leak`.
 - **Exit node names** come from Tailscale (give a name or a 100.x address, the other one is looked up).

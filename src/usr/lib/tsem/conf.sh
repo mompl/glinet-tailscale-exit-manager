@@ -26,6 +26,7 @@ _cf_defaults() {
 	: "${TSEM_DNS_REDIRECT:=}"
 	: "${TSEM_DNS_ROUTER:=1.1.1.1}"
 	: "${TSEM_DNS_UPSTREAM:=auto}"
+	: "${TSEM_SPLIT_MACS:=}"
 	: "${TSEM_OUT_GUARD:=on}"
 	: "${TSEM_OUT_LOCAL_IFACES:=}"
 	: "${TSEM_ALLOW_NTP:=1}"
@@ -43,7 +44,7 @@ _cf_defaults() {
 	: "${TSEM_RETURN_N:=6}"
 	: "${TSEM_DWELL:=60}"
 	: "${TSEM_AUTO_RETURN:=1}"
-	: "${TSEM_HW_AT_BOOT:=last}"
+	: "${TSEM_HW_AT_BOOT:=switch}"
 	: "${TSEM_BACKOFF_MIN:=30}"
 	: "${TSEM_BACKOFF_MAX:=300}"
 	: "${TSEM_LOCK_TIMEOUT:=10}"
@@ -66,6 +67,20 @@ _cf_set() {
 	eval "$1=\$2"
 }
 
+_cf_check_macs() { # at most 16 distinct, lowercase unicast MAC addresses (aa:bb:cc:dd:ee:ff)
+	_cm_n=0 _cm_seen=' '
+	for _cm in $1; do
+		case $_cm in
+		[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]:[0-9a-f][0-9a-f]) ;;
+		*) return 1 ;;
+		esac
+		case $_cm in 00:00:00:00:00:00 | ?[13579bdf]:*) return 1 ;; esac
+		case $_cm_seen in *" $_cm "*) return 1 ;; esac
+		_cm_seen="$_cm_seen$_cm "
+		_cm_n=$((_cm_n + 1))
+	done
+	[ "$_cm_n" -le 16 ]
+}
 _cf_check_list() { # type value
 	for _cl in $2; do
 		case $1 in
@@ -146,9 +161,19 @@ _cf_nodes() {
 }
 
 _CF_KEYS="TSEM_NODES TSEM_NODE_NAMES TSEM_PRIMARY TSEM_SECONDARY TSEM_LAN_IFACES TSEM_ALLOW_OUT_IFACES TSEM_TS_IFACE TSEM_TS_TABLE
-TSEM_RT_GUARD TSEM_RULE_PRIO TSEM_RT_DENY TSEM_FASTPATH TSEM_TAILNET4 TSEM_TAILNET6 TSEM_ALLOW_SUBNETS4 TSEM_ALLOW_SUBNETS6 TSEM_ADMIN_SUBNETS4 TSEM_ADMIN_SUBNETS6 TSEM_DNS_REDIRECT TSEM_DNS_ROUTER TSEM_DNS_UPSTREAM TSEM_OUT_GUARD TSEM_OUT_LOCAL_IFACES TSEM_ALLOW_NTP TSEM_ALLOW_UNDERLAY_DNS TSEM_UNDERLAY_MARK
+TSEM_RT_GUARD TSEM_RULE_PRIO TSEM_RT_DENY TSEM_FASTPATH TSEM_TAILNET4 TSEM_TAILNET6 TSEM_ALLOW_SUBNETS4 TSEM_ALLOW_SUBNETS6 TSEM_ADMIN_SUBNETS4 TSEM_ADMIN_SUBNETS6 TSEM_DNS_REDIRECT TSEM_DNS_ROUTER TSEM_DNS_UPSTREAM TSEM_SPLIT_MACS TSEM_OUT_GUARD TSEM_OUT_LOCAL_IFACES TSEM_ALLOW_NTP TSEM_ALLOW_UNDERLAY_DNS TSEM_UNDERLAY_MARK
 TSEM_PRIMARY_NAME TSEM_SECONDARY_NAME TSEM_INTERVAL TSEM_INTERVAL_RECOVERY TSEM_INTERVAL_STEADY TSEM_INTERVAL_IDLE TSEM_FAIL_N TSEM_UP_N TSEM_RETURN_N TSEM_DWELL TSEM_AUTO_RETURN TSEM_BACKOFF_MIN TSEM_BACKOFF_MAX TSEM_LOCK_TIMEOUT
 TSEM_SET_TICKS TSEM_SET_TICK_DELAY TSEM_PROBE_URLS TSEM_PROBE_TIMEOUT TSEM_PROBE_CMD TSEM_DNS_PROBE_HOST TSEM_HW_STATE_FILE TSEM_HW_GPIO_VALUE TSEM_HW_GPIO_ON TSEM_MODE_LABEL TSEM_HW_AT_BOOT"
+
+# conf_reload: read the file again after it was changed in this process. A plain second conf_load would treat every key that the first load filled in
+# as "set by the environment" and keep the old value; so the keys that did not come from the environment are cleared first.
+conf_reload() {
+	_cr_env=$_cf_envkeys
+	for _ck in $_CF_KEYS; do
+		case " $_cr_env " in *" $_ck "*) ;; *) unset "$_ck" ;; esac
+	done
+	conf_load
+}
 
 conf_load() {
 	_cf_envkeys=''
@@ -219,6 +244,8 @@ conf_load() {
 				if _cf_check_list cidr6 "$_cf_v"; then _cf_set "$_cf_k" "$_cf_v"; else _cf_bad "$_cf_k"; fi ;;
 			TSEM_DNS_REDIRECT | TSEM_DNS_ROUTER)
 				if [ -z "$_cf_v" ] || valid_ip4 "$_cf_v"; then _cf_set "$_cf_k" "$_cf_v"; else _cf_bad "$_cf_k"; fi ;;
+			TSEM_SPLIT_MACS)
+				if _cf_check_macs "$_cf_v"; then _cf_set "$_cf_k" "$_cf_v"; else _cf_bad "$_cf_k"; fi ;;
 			TSEM_DNS_UPSTREAM)
 				case $_cf_v in auto | on | off) _cf_set "$_cf_k" "$_cf_v" ;; *) _cf_bad "$_cf_k" ;; esac ;;
 			TSEM_PROBE_URLS)

@@ -267,10 +267,12 @@ test_a_single_failed_status_call_is_retried_and_a_persistent_failure_is_logged()
 test_tailscale_is_only_called_in_known_ways() {
 	_calls=$(grep -rhoE '_tsc +[a-z-]+( +[-a-z=]+)?' "$ROOT/src/usr" | sed 's/[[:space:]]*$//' | sort -u)
 	_want='_tsc debug prefs
+_tsc set --advertise-exit-node=false
+_tsc set --advertise-exit-node=true
 _tsc set --exit-node=
 _tsc status --json'
 	assert_eq "tailscale invocations" "$_want" "$_calls"
-	grep -rnE 'tailscale +(up|login|logout|down|set +--advertise|cert)|--advertise' "$ROOT/src" | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep -v 'advertis.*WARN\|_st_warn\|grep -q' && fail "source must never change the node's advertisement"
+	! grep -rnE 'tailscale +(up|login|logout|down|set +--advertise|cert)|--advertise' "$ROOT/src" | grep -v '^[^:]*:[0-9]*:[[:space:]]*#' | grep -v 'advertis.*WARN\|_st_warn\|grep -q' | grep -v -E 'backend_ipt.sh:[0-9]+:.*_tsc set --advertise-exit-node=(true|false)' | grep -q . || fail "only serve mode may change the node's advertisement"
 	true
 }
 

@@ -144,6 +144,14 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(self.d(state="PRIMARY_ACTIVE", failover="off")["failover_status"], "off")
         self.assertEqual(self.d(state="BLOCKED")["failover_status"], "blocked")
 
+    def test_direct_with_a_device_list_keeps_those_devices_blocked_and_is_reached(self):
+        self.assertTrue(self.d(mode="direct", state="DISABLED", guard="blocked", scope="split")["reached"])
+        self.assertFalse(self.d(mode="direct", state="DISABLED", guard="blocked", scope="all")["reached"])
+
+    def test_split_is_reached_like_the_exit_mode(self):
+        self.assertTrue(self.d(mode="split", state="PRIMARY_ACTIVE", guard="german", scope="split")["reached"])
+        self.assertFalse(self.d(mode="split", state="BLOCKED", guard="blocked", scope="split")["reached"])
+
     def test_direct_requires_open_guard(self):
         self.assertTrue(self.d(mode="direct", state="DISABLED", guard="open")["reached"])
         self.assertFalse(self.d(mode="direct", state="DISABLED", guard="blocked")["reached"])

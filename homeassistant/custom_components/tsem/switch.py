@@ -1,4 +1,4 @@
-"""Mode switch: ON = exit-node mode (exit node + kill switch), OFF = DIRECT (explicit; kill switch off)."""
+"""Mode switch: ON = exit-node mode (exit node + kill switch), OFF = DIRECT (explicit; protection off, devices on the split list stay blocked). SPLIT is chosen in the GL.iNet page or with the hardware switch: it shows as unknown here."""
 from __future__ import annotations
 
 from typing import Any

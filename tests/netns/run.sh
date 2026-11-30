@@ -12,5 +12,7 @@ command -v ip6tables >/dev/null 2>&1 || missing "ip6tables missing"
 python3 "$HERE/netns_test.py" "$@"; rc4=$?
 [ "$rc4" -ne 77 ] || missing "the IPv4 suite reported 'skipped' (no root or no namespace capability)"
 python3 "$HERE/netns6_test.py"; rc6=$?
-echo "netns IPv4 rc=$rc4, IPv6 rc=$rc6"
-[ "$rc4" -eq 0 ] && [ "$rc6" -eq 0 ]
+python3 "$HERE/netns_split_test.py"; rcs=$?
+[ "$rcs" -ne 77 ] || missing "the split-mode suite reported 'skipped'"
+echo "netns IPv4 rc=$rc4, IPv6 rc=$rc6, split rc=$rcs"
+[ "$rc4" -eq 0 ] && [ "$rc6" -eq 0 ] && [ "$rcs" -eq 0 ]

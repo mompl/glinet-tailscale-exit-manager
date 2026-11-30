@@ -44,6 +44,9 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui
     function S() { return by[cur]; }
     function ST() { return S().status.status; } // the status object inside the plugin's reply
     function setState(n) { cur = n; }
+    /* the device list is kept in this page: renaming and ticking work like on the router (until the page is reloaded) */
+    var devList = null;
+    function devs() { if (!devList) devList = JSON.parse(JSON.stringify((by.split || by.exit).devices)); return devList; }
     function reply(m, p) {
       var s = S();
       switch (m) {
@@ -54,9 +57,16 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui
         case 'diag': return s.diag;
         case 'subnets': return s.subnets;
         case 'egress': return s.egress;
+        case 'notify_get': return s.notify_get;
+        case 'profile_list': return s.profile_list;
+        case 'devices': return devs();
+        case 'device_set': { var d1 = devs().result.devices.filter(function (x) { return x.mac === p.mac; })[0]; if (d1) d1.listed = !!p.enable; return { ok: true, message: 'tsem: device ' + (p.enable ? 'add' : 'remove') + ' ' + p.mac }; }
+        case 'device_name': { var d2 = devs().result.devices.filter(function (x) { return x.mac === p.mac; })[0]; if (d2) d2.label = p.name || ''; return { ok: true, message: 'tsem: device name ' + p.mac + ': ' + (p.name ? 'set' : 'removed') }; }
         case 'set_mode':
           clearTimeout(timer);
-          if (p && p.mode === 'direct') { setState('direct'); return Object.assign({}, fx.actions.set_mode_direct, { status: ST(), message: 'tsem: set direct requested by source=gui changed=1 apply_rc=0 wait=0' }); }
+          if (p && p.mode === 'split') { setState('split'); return Object.assign({}, fx.actions.set_mode_split, { status: ST(), message: 'tsem: set split requested by source=gui changed=1 apply_rc=0 wait=0' }); }
+          if (p && p.mode === 'blocked') { setState('blocked_all'); return Object.assign({}, fx.actions.set_mode_blocked, { status: ST(), message: 'tsem: set blocked requested by source=gui changed=1 apply_rc=0 wait=0' }); }
+          if (p && p.mode === 'direct') { setState('direct_list'); return Object.assign({}, fx.actions.set_mode_direct, { status: ST(), message: 'tsem: set direct requested by source=gui changed=1 apply_rc=0 wait=0' }); }
           setState('connecting'); timer = setTimeout(function () { setState('exit'); }, 8000);
           return Object.assign({}, fx.actions.set_mode_german, { status: ST(), message: 'tsem: set german requested by source=gui changed=1 apply_rc=0 wait=0' });
         case 'failover_now': clearTimeout(timer); setState('failover'); return { ok: true, status: ST() };

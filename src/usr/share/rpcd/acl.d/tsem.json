@@ -3,7 +3,7 @@
 		"description": "TSEM: read controller state",
 		"read": {
 			"ubus": {
-				"tsem": ["status", "config_get", "nodes", "subnets", "egress", "events", "diag", "notify_get", "leaktest", "report"]
+				"tsem": ["status", "config_get", "nodes", "subnets", "egress", "events", "diag", "notify_get", "leaktest", "report", "profile_list", "devices"]
 			}
 		}
 	},
@@ -11,12 +11,12 @@
 		"description": "TSEM: change mode, failover and exit-node configuration",
 		"read": {
 			"ubus": {
-				"tsem": ["status", "config_get", "nodes", "subnets", "egress", "events", "diag", "notify_get", "leaktest", "report"]
+				"tsem": ["status", "config_get", "nodes", "subnets", "egress", "events", "diag", "notify_get", "leaktest", "report", "profile_list", "devices"]
 			}
 		},
 		"write": {
 			"ubus": {
-				"tsem": ["set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test"]
+				"tsem": ["set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test", "profile_use", "profile_save", "profile_delete", "serve_set", "device_set", "device_name"]
 			}
 		}
 	}
