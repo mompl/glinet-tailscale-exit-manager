@@ -76,6 +76,22 @@ test_existing_config_and_intent_are_preserved() {
 	assert_eq intent "$_i" "$(md5sum <"$RT/etc/tsem/intent")"
 }
 
+test_installer_flags_the_old_boot_policy_last_but_never_rewrites_it() {
+	mkroot; inst --yes
+	printf 'TSEM_PRIMARY=100.1.2.3
+TSEM_HW_AT_BOOT=last
+' >"$RT/etc/tsem/tsem.conf"
+	_c=$(md5sum <"$RT/etc/tsem/tsem.conf")
+	TSEM_INSTALL_STAMP=20260101-000003 inst --yes || fail "install failed"
+	grep -q 'TSEM_HW_AT_BOOT=last' "$T/inst.out" || fail "no notice about the old boot policy"
+	grep -q 'tsem config set TSEM_HW_AT_BOOT=switch' "$T/inst.out" || fail "the notice does not name the command"
+	assert_eq conf-untouched "$_c" "$(md5sum <"$RT/etc/tsem/tsem.conf")"
+	printf 'TSEM_PRIMARY=100.1.2.3
+' >"$RT/etc/tsem/tsem.conf"
+	TSEM_INSTALL_STAMP=20260101-000004 inst --yes || fail "install failed"
+	! grep -q 'TSEM_HW_AT_BOOT' "$T/inst.out" || fail "a notice without the old setting"
+}
+
 test_gl_hook_is_installed_by_default_and_kept_on_request() {
 	mkroot; _orig=$(md5sum <"$RT/etc/gl-switch.d/tailscale-de.sh")
 	# F04: the hardware switch is a required function, so the default install puts the hook in place (original backed up)

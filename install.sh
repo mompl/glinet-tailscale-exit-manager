@@ -664,6 +664,10 @@ S|firewall|$BK/files/etc/config/firewall"
 		say "  2. sh /usr/sbin/tsem selftest"
 		say "  3. /etc/init.d/tsem start    (autostart at boot is already enabled; starting now is a separate, deliberate step)"
 	fi
+	if has_comp core && grep -q '^TSEM_HW_AT_BOOT=last' "$(p /etc/tsem/tsem.conf)" 2>/dev/null; then
+		say "  NOTE: /etc/tsem/tsem.conf has TSEM_HW_AT_BOOT=last (the old default): after a reboot the stored mode is kept, not the position of the hardware switch."
+		say "        Since 1.3.0 the default is switch (the switch position decides). To follow it: tsem config set TSEM_HW_AT_BOOT=switch"
+	fi
 	if has_comp api; then say "  API: ubus call tsem status   (read-only users need the rpcd ACL tsem-read, writers tsem-write; see docs/api.md)"; fi
 	if has_comp luci-gui; then say "  GUI: LuCI > Services > Tailscale Exit Manager (needs LuCI; see docs/gui.md)"; fi
 	if has_comp native-gui; then say "  Native GUI: GL.iNet UI > APPLICATIONS > Tailscale Exit Manager (reload the page; if it stays empty see docs/native-gui.md)"; fi
