@@ -125,3 +125,33 @@ test_bad_config_rejected() {
 	"$SH" "$ROOT/src/usr/sbin/tsem-mqtt" >/dev/null 2>&1
 	assert_eq "no publish" 0 "$(wc -l <"$MQ_STUB_DIR/published")"
 }
+
+test_mode_select_is_discovered_with_all_four_modes() {
+	mq_setup; go_german; mq
+	_l=$(grep 'select/tsem_test/mode/config' "$MQ_STUB_DIR/published") || fail "no mode select discovery"
+	for m in EXIT SPLIT DIRECT BLOCKED; do assert_contains "option $m" "\"$m\"" "$_l"; done
+	assert_contains retain '"retain":false' "$_l"
+	assert_contains topic 'tsem/test/cmd/mode' "$_l"
+	assert_contains hw homeassistant/sensor/tsem_test/hw_switch/config "$(cat "$MQ_STUB_DIR/published")"
+	assert_contains split homeassistant/sensor/tsem_test/split_devices/config "$(cat "$MQ_STUB_DIR/published")"
+}
+
+test_mode_commands_set_each_of_the_four_modes_from_ha() {
+	mq_setup; go_german
+	mq_cmd tsem/test/cmd/mode SPLIT; mq
+	assert_eq split split "$(st mode)"; assert_eq source ha "$(st source)"
+	mq_cmd tsem/test/cmd/mode DIRECT; mq
+	assert_eq direct direct "$(st mode)"
+	mq_cmd tsem/test/cmd/mode BLOCKED; mq
+	assert_eq blocked blocked "$(st mode)"; assert_eq guard blocked "$(guard)"
+	mq_cmd tsem/test/cmd/mode EXIT; mq
+	assert_eq exit german "$(st mode)"
+}
+
+test_mode_garbage_payloads_do_not_change_state() {
+	mq_setup; go_german
+	_s=$(isum)
+	for p in split Exit "EXIT;reboot" '$(touch y)' "" TOGGLE german; do mq_cmd tsem/test/cmd/mode "$p"; mq; done
+	assert_eq "intent untouched" "$_s" "$(isum)"
+	[ ! -e y ] || fail "payload was executed"
+}

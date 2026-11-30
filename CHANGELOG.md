@@ -1,11 +1,19 @@
 # Changelog
 
+## 1.3.1
+
+Added
+- **MQTT bridge: a *Mode* select for all four modes** (EXIT, SPLIT, DIRECT, BLOCKED; command topic `<base>/cmd/mode`, exact payloads only, never retained) and the sensors *Hardware Switch*, *Switch Matches Mode* and *Split Devices*. The older *German Internet* switch is unchanged.
+
+Changed
+- `install.sh` prints a note when an existing `/etc/tsem/tsem.conf` still has `TSEM_HW_AT_BOOT=last` (never rewrites it).
+
 ## 1.3.0
 
 Changed (behaviour)
 - **DIRECT never lets a device on the list go direct.** With a non-empty device list, DIRECT is "protection off for everybody else": the router and every other device go out directly, the devices on the list stay BLOCKED (kill switch closed for them, no exit node). With an empty list DIRECT is exactly as before. BLOCKED still stops every device. The list also decides at once: adding the first device while in DIRECT closes it, removing the last one opens DIRECT again (no waiting for the next poll).
 - **The hardware switch always wins, from the first moment.** ON = EXIT, OFF = SPLIT (OFF used to be DIRECT). Moving the switch sets EXIT or SPLIT at once, from any mode, also out of DIRECT and BLOCKED, and after a reboot its position decides (`TSEM_HW_AT_BOOT` now defaults to `switch`; `last` keeps the stored mode after a reboot). A DIRECT or BLOCKED chosen by hand therefore lasts until the next move of the switch or the next reboot; `hw_match` is `no` for them. `tsem set --if-mode LIST` stays available for scripts.
-- **Home Assistant:** the integration counts SPLIT and DIRECT-with-a-list as "reached" and shows `split` / `blocked` in the operating-mode sensor; its mode switch is still ON = EXIT, OFF = DIRECT (explicit), and shows SPLIT and BLOCKED as unknown. The MQTT bridge does not know SPLIT.
+- **Home Assistant:** the integration counts SPLIT and DIRECT-with-a-list as "reached" and shows `split` / `blocked` in the operating-mode sensor; its mode switch is still ON = EXIT, OFF = DIRECT (explicit), and shows SPLIT and BLOCKED as unknown. The MQTT bridge got a *Mode* select for all four modes right after the release (see Unreleased).
 - **Upgrading: an old `TSEM_HW_AT_BOOT=last` stays.** The installer never rewrites `/etc/tsem/tsem.conf`, so a router whose configuration was saved before 1.3.0 (for example by the GUI) still has `TSEM_HW_AT_BOOT=last` and keeps the stored mode after a reboot. `install.sh` now prints a note when it finds that line; to follow the switch run `tsem config set TSEM_HW_AT_BOOT=switch`.
 - **The BLOCKED tile glows only when BLOCKED was chosen.** While EXIT is still connecting (the kill switch is closed for a moment) the EXIT tile says "waiting" and nothing glows.
 

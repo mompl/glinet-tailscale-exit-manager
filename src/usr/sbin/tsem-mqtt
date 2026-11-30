@@ -10,6 +10,8 @@
 #    options file in the (tmpfs) run dir, not via the command line.
 #  - Payloads are matched against exact tokens; anything else is ignored.
 #
+# Modes: a select entity offers EXIT / SPLIT / DIRECT / BLOCKED (cmd/mode); the older "German Internet" switch stays (ON = EXIT, OFF = DIRECT).
+#
 # Requires mosquitto-client (mosquitto_pub / mosquitto_sub, mosquitto >= 2.0).
 
 set -u
@@ -82,6 +84,11 @@ publish_discovery() {
 	st="\"state_topic\":\"$MQTT_BASE/state\""
 	ex="\"expire_after\":$((MQTT_INTERVAL * 4))"
 	disc switch german_internet "\"name\":\"German Internet\",$st,\"value_template\":\"{{ 'ON' if value_json.mode == 'german' else 'OFF' }}\",\"command_topic\":\"$MQTT_BASE/cmd/german\",\"payload_on\":\"ON\",\"payload_off\":\"OFF\",\"qos\":1,\"retain\":false"
+	# all four modes: EXIT, SPLIT, DIRECT, BLOCKED (the switch above only knows EXIT and DIRECT)
+	disc select mode "\"name\":\"Mode\",$st,\"options\":[\"EXIT\",\"SPLIT\",\"DIRECT\",\"BLOCKED\"],\"value_template\":\"{{ {'german':'EXIT','split':'SPLIT','direct':'DIRECT','blocked':'BLOCKED'}.get(value_json.mode, 'unknown') }}\",\"command_topic\":\"$MQTT_BASE/cmd/mode\",\"qos\":1,\"retain\":false"
+	disc sensor hw_switch "\"name\":\"Hardware Switch\",$st,\"value_template\":\"{{ value_json.hw_state }}\",$ex"
+	disc sensor hw_match "\"name\":\"Switch Matches Mode\",$st,\"value_template\":\"{{ value_json.hw_match }}\",$ex"
+	disc sensor split_devices "\"name\":\"Split Devices\",$st,\"value_template\":\"{{ (value_json.split_macs.split(',') | select | list | length) if value_json.split_macs else 0 }}\",$ex"
 	disc switch auto_failover "\"name\":\"Automatic Failover\",$st,\"value_template\":\"{{ 'ON' if value_json.failover == 'auto' else 'OFF' }}\",\"command_topic\":\"$MQTT_BASE/cmd/auto_failover\",\"payload_on\":\"ON\",\"payload_off\":\"OFF\",\"qos\":1,\"retain\":false"
 	disc button failover_now "\"name\":\"Failover Now\",\"command_topic\":\"$MQTT_BASE/cmd/failover_now\",\"payload_press\":\"PRESS\",\"qos\":1,\"retain\":false"
 	disc sensor state "\"name\":\"State\",$st,\"value_template\":\"{{ value_json.state }}\",$ex"
@@ -112,6 +119,16 @@ handle() { # line = "<topic> <payload>"
 		ON) lg "command: german ON"; "$TSEM_BIN" set german --source ha --no-wait ;;
 		OFF) lg "command: german OFF"; "$TSEM_BIN" set direct --source ha --no-wait ;;
 		*) lg "ignored payload on german" ;;
+		esac
+		;;
+	"$MQTT_BASE"/cmd/mode)
+		# exact tokens only; the same commands as the GUI and the command line
+		case $payload in
+		EXIT) lg "command: mode EXIT"; "$TSEM_BIN" set german --source ha --no-wait ;;
+		SPLIT) lg "command: mode SPLIT"; "$TSEM_BIN" set split --source ha --no-wait ;;
+		DIRECT) lg "command: mode DIRECT"; "$TSEM_BIN" set direct --source ha --no-wait ;;
+		BLOCKED) lg "command: mode BLOCKED"; "$TSEM_BIN" set blocked --source ha --no-wait ;;
+		*) lg "ignored payload on mode" ;;
 		esac
 		;;
 	"$MQTT_BASE"/cmd/auto_failover)
