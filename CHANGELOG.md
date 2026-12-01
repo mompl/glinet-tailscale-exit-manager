@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.2
+
+Changed
+- **GUI: a mode change shows its progress.** From the click until the chosen mode is really in force the banner says "Switching to ..." with a moving bar in the target colour, the target tile pulses ("being set") and the old tile fades ("ending"). The page asks the controller every 1.5 s; after 30 s the banner says it takes longer and shows the real situation underneath.
+
 ## 1.3.1
 
 Added

@@ -158,8 +158,8 @@ async function main() {
 	assert.strictEqual(plugin('config_get').config.hw_at_boot, 'last', 'the policy can be chosen in the GUI');
 
 	// ---------- public address: nothing is asked at load, only the button asks (stub curl, never the real service)
-	// the only automatic request is the one after a mode change that settled (act() polls after a real 5 s timer, so on a slow machine one may already have run): never from the periodic refresh or the load
-	assert.ok(requests.filter(r => JSON.parse(r.opts.body).params[3].m === 'egress').length <= 1, 'egress must not be requested without the button or a settled mode change');
+	// the only automatic request is the one after a mode change that settled (a settled change asks once; the check follows the change at once): never from the periodic refresh or the load
+	{ const n = m => requests.filter(r => JSON.parse(r.opts.body).params[3].m === m).length; assert.ok(n('egress') <= n('set_mode'), 'egress must not be requested without the button or a settled mode change (at most one per mode change)'); }
 	fs.writeFileSync(mock + '/curl', '#!/bin/sh\necho \'{ "YourFuckingIPAddress": "203.0.113.7", "YourFuckingLocation": "Bonn, Germany", "YourFuckingISP": "Example ISP" }\'\n', { mode: 0o755 });
 	process.env.TSEM_CURL = mock + '/curl';
 	requests.length = 0;
@@ -336,6 +336,36 @@ async function main() {
 		await click(mr.tree, 'tsem-btn-dev-save'); await settle();
 		assert.ok(/phone-chris/.test(text(mr.tree())), 'an empty name removes the own name: the DHCP name is back');
 		mr.stop();
+	}
+
+	// ---------- a mode change shows progress from the click until the chosen mode is really in force
+	{
+		up(P1); up(P2); tick(4);
+		const mp = mount(comp); await settle();
+		// a reactive framework may hand back a copy of what was assigned: the progress must not depend on object identity
+		{ let store = null; Object.defineProperty(mp.vm, 'change', { get() { return store; }, set(v) { store = v && JSON.parse(JSON.stringify(v)); }, configurable: true }); }
+		const cl = id => (find(mp.tree(), id).data.class || '');
+		const from = (heroCls(mp.tree()).match(/tsem-h-(\w+)/) || [])[1] || '';
+		const target = from === 'split' ? 'german' : 'split';
+		const pr = click(mp.tree, 'tsem-btn-' + target);
+		// synchronously after the click, before the controller has answered
+		assert.ok(/tsem-changing/.test(heroCls(mp.tree())) && /tsem-h-/.test(heroCls(mp.tree())), 'the banner shows the change at once: ' + heroCls(mp.tree()));
+		assert.ok(!/tsem-neon/.test(heroCls(mp.tree())), 'the old mode does not glow while the change runs');
+		assert.ok(/Switching to/.test(text(find(mp.tree(), 'tsem-headline'))), 'headline says what happens: ' + text(find(mp.tree(), 'tsem-headline')));
+		assert.ok(/tsem-prog/.test(JSON.stringify(heroOf(mp.tree()))), 'the banner has the moving bar');
+		assert.ok(/tsem-going/.test(cl('tsem-btn-' + target)) && /being set/.test(text(find(mp.tree(), 'tsem-btn-' + target))), 'the target tile pulses and says it is being set');
+		// the controller needs its ticks to settle: drive them while the page follows the change
+		const tk = setInterval(() => tick(1), 300);
+		await pr;
+		for (let i = 0; i < 100 && mp.vm.change; i++) await settle();
+		clearInterval(tk);
+		assert.strictEqual(mp.vm.change, null, 'the progress ends when the chosen mode is in force');
+		assert.ok(!/tsem-changing/.test(heroCls(mp.tree())) && /tsem-neon/.test(heroCls(mp.tree())), 'the chosen mode glows afterwards: ' + heroCls(mp.tree()) + ' ' + JSON.stringify({ mode: mp.vm.status && mp.vm.status.mode, state: mp.vm.status && mp.vm.status.state, want: target }));
+		// no answer for 30 s: the banner says so and still shows the real situation underneath
+		mp.vm.change = { want: 'direct', since: Date.now() - 31000, slow: true };
+		assert.ok(/longer than expected/.test(text(find(mp.tree(), 'tsem-headline'))), 'slow change is named');
+		mp.vm.change = null;
+		mp.stop();
 	}
 
 	// ---------- failure modes never look like success

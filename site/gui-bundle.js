@@ -55,7 +55,7 @@ var TEXTS = {
 		test_failover: 'Test: switch to the backup node', test_failover_hint: 'Moves traffic to the backup exit node right now, to test what happens when the primary fails. With automatic return on, it goes back to the primary once that is healthy again. Only available while the exit-node mode is on.',
 		nets_legend: 'Tap a network: green = stays reachable even when no exit node works, red = blocked. Then press Save.', nets_on: 'reachable', nets_off: 'blocked',
 		nets_none: 'No networks are advertised by your tailnet right now.', nets_locked: 'Too large to release safely (only /16 or smaller)', nets_gone: '(no longer advertised)',
-		'mode.split': 'SPLIT', 'tile.split': 'Only the devices on the list use the exit node. All others go direct.', 'r.split_ok': 'SPLIT is active: the chosen devices use the exit node, everything else is direct.', 'r.split_secondary': 'SPLIT is active via the SECONDARY exit node (failover). Everything else is direct.', 'r.split_degraded': 'SPLIT is held, but the current exit node fails its checks. The chosen devices are protected by the kill switch.', 'r.split_blocked': 'SPLIT: no usable exit node. The chosen devices are stopped on purpose, everything else is direct.', devices: 'Devices (Split mode)', devices_hint: 'SPLIT sends only the devices ticked here through the exit node, with the kill switch: if the exit node is down these devices have no Internet instead of going direct. All other devices and the router itself go out directly with your normal address. In DIRECT the devices on the list are blocked, they never go direct. The exit node used is the one shown under "Active exit node" (the primary, or the secondary after a failover), the same list as in EXIT mode. A device is recognised by its Wi-Fi address (MAC): on a phone, switch off the private/rotating address for this network. A device behind another router or switch looks like that router.', devices_none: 'No devices seen yet.', devices_offline: 'offline', devices_online: 'online', devices_mac: 'Add a device by its address (aa:bb:cc:dd:ee:ff)', devices_add: 'Add', devices_refresh: 'Refresh list', devices_noname: 'no name', devices_noname_hint: 'A name is shown only when the device told the router one when it got its address (DHCP). Many phones with a private Wi-Fi address, Fire TV sticks and some notebooks send none. The address (MAC) always identifies the device. Tap the pencil to give a device your own name: it is kept after a restart and after a firmware update.', devices_bad: 'That is not a valid device address.', devices_note: 'The list takes effect in SPLIT (these devices use the exit node) and in DIRECT (these devices stay blocked).', devices_rename: 'Rename', devices_back: 'Back', devices_name_bad: 'A name has 1 to 40 characters, without " \\ $ ` = |', devices_max: 'At most 16 devices.', settings: 'Settings', path_title: 'Traffic path', path_clients: 'Your devices', path_router: 'Router', path_internet: 'Internet', path_direct: 'direct', timeline: 'Recent events', timeline_none: 'Nothing to report yet.', label_mode: 'Name of the exit-node mode', subnets_edit: 'Networks reachable while BLOCKED', subnets_hint: 'Space separated, e.g. the LANs behind your exit nodes (each /16 or smaller, at most 8). Only these stay reachable when no exit node works. Leave empty for none.', 'tile.current': 'active', 'tile.pending': 'waiting', 'tile.german': 'All devices use the exit node. If it fails, the Internet stops.', 'tile.direct': 'Protection off. Everyone goes direct, only the devices on the list stay blocked.', 'tile.blocked': 'No Internet at all for every device.', 'tile.lbl_direct': 'PROTECTION OFF', 'tile.lbl_blocked': 'ALL BLOCKED', 'tile.lbl_german': 'ALL VIA EXIT', 'tile.lbl_split': 'SPLIT ACTIVE', last_check: 'Last check', error_label: 'Last error', boot_failed: 'Protection missing at boot'
+		'mode.split': 'SPLIT', 'tile.split': 'Only the devices on the list use the exit node. All others go direct.', 'r.split_ok': 'SPLIT is active: the chosen devices use the exit node, everything else is direct.', 'r.split_secondary': 'SPLIT is active via the SECONDARY exit node (failover). Everything else is direct.', 'r.split_degraded': 'SPLIT is held, but the current exit node fails its checks. The chosen devices are protected by the kill switch.', 'r.split_blocked': 'SPLIT: no usable exit node. The chosen devices are stopped on purpose, everything else is direct.', devices: 'Devices (Split mode)', devices_hint: 'SPLIT sends only the devices ticked here through the exit node, with the kill switch: if the exit node is down these devices have no Internet instead of going direct. All other devices and the router itself go out directly with your normal address. In DIRECT the devices on the list are blocked, they never go direct. The exit node used is the one shown under "Active exit node" (the primary, or the secondary after a failover), the same list as in EXIT mode. A device is recognised by its Wi-Fi address (MAC): on a phone, switch off the private/rotating address for this network. A device behind another router or switch looks like that router.', devices_none: 'No devices seen yet.', devices_offline: 'offline', devices_online: 'online', devices_mac: 'Add a device by its address (aa:bb:cc:dd:ee:ff)', devices_add: 'Add', devices_refresh: 'Refresh list', devices_noname: 'no name', devices_noname_hint: 'A name is shown only when the device told the router one when it got its address (DHCP). Many phones with a private Wi-Fi address, Fire TV sticks and some notebooks send none. The address (MAC) always identifies the device. Tap the pencil to give a device your own name: it is kept after a restart and after a firmware update.', devices_bad: 'That is not a valid device address.', devices_note: 'The list takes effect in SPLIT (these devices use the exit node) and in DIRECT (these devices stay blocked).', devices_rename: 'Rename', devices_back: 'Back', devices_name_bad: 'A name has 1 to 40 characters, without " \\ $ ` = |', devices_max: 'At most 16 devices.', settings: 'Settings', path_title: 'Traffic path', path_clients: 'Your devices', path_router: 'Router', path_internet: 'Internet', path_direct: 'direct', timeline: 'Recent events', timeline_none: 'Nothing to report yet.', label_mode: 'Name of the exit-node mode', subnets_edit: 'Networks reachable while BLOCKED', subnets_hint: 'Space separated, e.g. the LANs behind your exit nodes (each /16 or smaller, at most 8). Only these stay reachable when no exit node works. Leave empty for none.', 'tile.current': 'active', 'tile.pending': 'waiting', 'tile.going': 'being set', 'tile.leaving': 'ending', 'change.to': 'Switching to {m} ...', 'change.slow': 'Taking longer than expected', 'tile.german': 'All devices use the exit node. If it fails, the Internet stops.', 'tile.direct': 'Protection off. Everyone goes direct, only the devices on the list stay blocked.', 'tile.blocked': 'No Internet at all for every device.', 'tile.lbl_direct': 'PROTECTION OFF', 'tile.lbl_blocked': 'ALL BLOCKED', 'tile.lbl_german': 'ALL VIA EXIT', 'tile.lbl_split': 'SPLIT ACTIVE', last_check: 'Last check', error_label: 'Last error', boot_failed: 'Protection missing at boot'
 	},
 	de: {
 		title: 'Tailscale Exit Manager', desired: 'Gew\u00fcnschter Modus', reached: 'Tats\u00e4chlich erreicht', controller: 'Controller-Zustand',
@@ -103,7 +103,7 @@ var TEXTS = {
 		test_failover: 'Test: auf den Backup-Node wechseln', test_failover_hint: 'Schaltet den Verkehr sofort auf den Backup-Exit-Node, um den Ausfall des Prim\u00e4r-Nodes zu testen. Mit automatischer R\u00fcckkehr geht es zur\u00fcck, sobald der Prim\u00e4r-Node wieder gesund ist. Nur verf\u00fcgbar, solange der Exit-Node-Modus an ist.',
 		nets_legend: 'Netz antippen: gr\u00fcn = bleibt erreichbar, auch wenn kein Exit-Node funktioniert, rot = gesperrt. Danach Speichern dr\u00fccken.', nets_on: 'erreichbar', nets_off: 'gesperrt',
 		nets_none: 'Dein Tailnet bewirbt gerade keine Netze.', nets_locked: 'Zu gro\u00df f\u00fcr eine sichere Freigabe (nur /16 oder kleiner)', nets_gone: '(wird nicht mehr beworben)',
-		'mode.split': 'SPLIT', 'tile.split': 'Nur Ger\u00e4te der Liste nutzen den Exit-Node. Alle anderen gehen direkt.', 'r.split_ok': 'SPLIT ist aktiv: die ausgew\u00e4hlten Ger\u00e4te nutzen den Exit-Node, alles andere geht direkt.', 'r.split_secondary': 'SPLIT ist aktiv \u00fcber den SEKUND\u00c4REN Exit-Node (Failover). Alles andere geht direkt.', 'r.split_degraded': 'SPLIT wird gehalten, aber der aktuelle Exit-Node besteht seine Pr\u00fcfungen nicht. Die ausgew\u00e4hlten Ger\u00e4te sind durch den Kill-Switch gesch\u00fctzt.', 'r.split_blocked': 'SPLIT: kein nutzbarer Exit-Node. Die ausgew\u00e4hlten Ger\u00e4te sind absichtlich gesperrt, alles andere geht direkt.', devices: 'Ger\u00e4te (Split-Modus)', devices_hint: 'SPLIT schickt nur die hier angehakten Ger\u00e4te durch den Exit-Node, mit Kill-Switch: ist der Exit-Node ausgefallen, haben diese Ger\u00e4te kein Internet, statt direkt zu gehen. Alle anderen Ger\u00e4te und der Router selbst gehen direkt mit deiner normalen Adresse raus. In DIRECT sind die Ger\u00e4te der Liste gesperrt, sie gehen nie direkt. Verwendet wird der Exit-Node, der oben unter \u201eAktiver Exit-Node\u201c steht (der prim\u00e4re, nach einem Failover der sekund\u00e4re), also dieselbe Liste wie im EXIT-Modus. Ein Ger\u00e4t wird an seiner WLAN-Adresse (MAC) erkannt: beim Handy f\u00fcr dieses Netz die private/wechselnde Adresse ausschalten. Ein Ger\u00e4t hinter einem anderen Router oder Switch sieht aus wie dieser Router.', devices_none: 'Noch keine Ger\u00e4te gesehen.', devices_offline: 'offline', devices_online: 'online', devices_mac: 'Ger\u00e4t per Adresse hinzuf\u00fcgen (aa:bb:cc:dd:ee:ff)', devices_add: 'Hinzuf\u00fcgen', devices_refresh: 'Liste aktualisieren', devices_noname: 'ohne Namen', devices_noname_hint: 'Ein Name erscheint nur, wenn das Ger\u00e4t ihn dem Router beim Anfordern seiner Adresse (DHCP) mitgeteilt hat. Viele Handys mit privater WLAN-Adresse, Fire-TV-Sticks und manche Notebooks senden keinen. Die Adresse (MAC) erkennt das Ger\u00e4t immer. Mit dem Stift gibst du einem Ger\u00e4t einen eigenen Namen: er bleibt nach einem Neustart und nach einem Firmware-Update erhalten.', devices_bad: 'Das ist keine g\u00fcltige Ger\u00e4teadresse.', devices_note: 'Die Liste wirkt in SPLIT (diese Ger\u00e4te nutzen den Exit-Node) und in DIRECT (diese Ger\u00e4te bleiben gesperrt).', devices_rename: 'Umbenennen', devices_back: 'Zur\u00fcck', devices_name_bad: 'Ein Name hat 1 bis 40 Zeichen, ohne " \\ $ ` = |', devices_max: 'H\u00f6chstens 16 Ger\u00e4te.', settings: 'Einstellungen', path_title: 'Verkehrsweg', path_clients: 'Deine Ger\u00e4te', path_router: 'Router', path_internet: 'Internet', path_direct: 'direkt', timeline: 'Letzte Ereignisse', timeline_none: 'Noch nichts zu melden.', label_mode: 'Name des Exit-Node-Modus', subnets_edit: 'Netze erreichbar bei BLOCKED', subnets_hint: 'Durch Leerzeichen getrennt, z. B. die LANs hinter deinen Exit-Nodes (je /16 oder kleiner, h\u00f6chstens 8). Nur diese bleiben erreichbar, wenn kein Exit-Node funktioniert. Leer = keine.', 'tile.current': 'aktiv', 'tile.pending': 'wartet', 'tile.german': 'Alle Ger\u00e4te nutzen den Exit-Node. F\u00e4llt er aus, stoppt das Internet.', 'tile.direct': 'Schutz aus. Alle gehen direkt, nur Ger\u00e4te der Liste bleiben gesperrt.', 'tile.blocked': 'Gar kein Internet f\u00fcr alle Ger\u00e4te.', 'tile.lbl_direct': 'SCHUTZ AUS', 'tile.lbl_blocked': 'ALLES GESPERRT', 'tile.lbl_german': 'ALLES \u00dcBER EXIT', 'tile.lbl_split': 'SPLIT AKTIV', last_check: 'Letzte Pr\u00fcfung', error_label: 'Letzter Fehler', boot_failed: 'Schutz beim Booten nicht installiert'
+		'mode.split': 'SPLIT', 'tile.split': 'Nur Ger\u00e4te der Liste nutzen den Exit-Node. Alle anderen gehen direkt.', 'r.split_ok': 'SPLIT ist aktiv: die ausgew\u00e4hlten Ger\u00e4te nutzen den Exit-Node, alles andere geht direkt.', 'r.split_secondary': 'SPLIT ist aktiv \u00fcber den SEKUND\u00c4REN Exit-Node (Failover). Alles andere geht direkt.', 'r.split_degraded': 'SPLIT wird gehalten, aber der aktuelle Exit-Node besteht seine Pr\u00fcfungen nicht. Die ausgew\u00e4hlten Ger\u00e4te sind durch den Kill-Switch gesch\u00fctzt.', 'r.split_blocked': 'SPLIT: kein nutzbarer Exit-Node. Die ausgew\u00e4hlten Ger\u00e4te sind absichtlich gesperrt, alles andere geht direkt.', devices: 'Ger\u00e4te (Split-Modus)', devices_hint: 'SPLIT schickt nur die hier angehakten Ger\u00e4te durch den Exit-Node, mit Kill-Switch: ist der Exit-Node ausgefallen, haben diese Ger\u00e4te kein Internet, statt direkt zu gehen. Alle anderen Ger\u00e4te und der Router selbst gehen direkt mit deiner normalen Adresse raus. In DIRECT sind die Ger\u00e4te der Liste gesperrt, sie gehen nie direkt. Verwendet wird der Exit-Node, der oben unter \u201eAktiver Exit-Node\u201c steht (der prim\u00e4re, nach einem Failover der sekund\u00e4re), also dieselbe Liste wie im EXIT-Modus. Ein Ger\u00e4t wird an seiner WLAN-Adresse (MAC) erkannt: beim Handy f\u00fcr dieses Netz die private/wechselnde Adresse ausschalten. Ein Ger\u00e4t hinter einem anderen Router oder Switch sieht aus wie dieser Router.', devices_none: 'Noch keine Ger\u00e4te gesehen.', devices_offline: 'offline', devices_online: 'online', devices_mac: 'Ger\u00e4t per Adresse hinzuf\u00fcgen (aa:bb:cc:dd:ee:ff)', devices_add: 'Hinzuf\u00fcgen', devices_refresh: 'Liste aktualisieren', devices_noname: 'ohne Namen', devices_noname_hint: 'Ein Name erscheint nur, wenn das Ger\u00e4t ihn dem Router beim Anfordern seiner Adresse (DHCP) mitgeteilt hat. Viele Handys mit privater WLAN-Adresse, Fire-TV-Sticks und manche Notebooks senden keinen. Die Adresse (MAC) erkennt das Ger\u00e4t immer. Mit dem Stift gibst du einem Ger\u00e4t einen eigenen Namen: er bleibt nach einem Neustart und nach einem Firmware-Update erhalten.', devices_bad: 'Das ist keine g\u00fcltige Ger\u00e4teadresse.', devices_note: 'Die Liste wirkt in SPLIT (diese Ger\u00e4te nutzen den Exit-Node) und in DIRECT (diese Ger\u00e4te bleiben gesperrt).', devices_rename: 'Umbenennen', devices_back: 'Zur\u00fcck', devices_name_bad: 'Ein Name hat 1 bis 40 Zeichen, ohne " \\ $ ` = |', devices_max: 'H\u00f6chstens 16 Ger\u00e4te.', settings: 'Einstellungen', path_title: 'Verkehrsweg', path_clients: 'Deine Ger\u00e4te', path_router: 'Router', path_internet: 'Internet', path_direct: 'direkt', timeline: 'Letzte Ereignisse', timeline_none: 'Noch nichts zu melden.', label_mode: 'Name des Exit-Node-Modus', subnets_edit: 'Netze erreichbar bei BLOCKED', subnets_hint: 'Durch Leerzeichen getrennt, z. B. die LANs hinter deinen Exit-Nodes (je /16 oder kleiner, h\u00f6chstens 8). Nur diese bleiben erreichbar, wenn kein Exit-Node funktioniert. Leer = keine.', 'tile.current': 'aktiv', 'tile.pending': 'wartet', 'tile.going': 'wird gesetzt', 'tile.leaving': 'wird beendet', 'change.to': 'Wechsle zu {m} ...', 'change.slow': 'Dauert l\u00e4nger als erwartet', 'tile.german': 'Alle Ger\u00e4te nutzen den Exit-Node. F\u00e4llt er aus, stoppt das Internet.', 'tile.direct': 'Schutz aus. Alle gehen direkt, nur Ger\u00e4te der Liste bleiben gesperrt.', 'tile.blocked': 'Gar kein Internet f\u00fcr alle Ger\u00e4te.', 'tile.lbl_direct': 'SCHUTZ AUS', 'tile.lbl_blocked': 'ALLES GESPERRT', 'tile.lbl_german': 'ALLES \u00dcBER EXIT', 'tile.lbl_split': 'SPLIT AKTIV', last_check: 'Letzte Pr\u00fcfung', error_label: 'Letzter Fehler', boot_failed: 'Schutz beim Booten nicht installiert'
 	}
 };
 
@@ -375,6 +375,13 @@ var CSS = [
 	'.tsem-tile.tsem-neon .tsem-tic{color:var(--c);filter:drop-shadow(0 0 6px var(--c))}',
 	'.tsem-tile.tsem-neon .tsem-badge{display:none}',
 	'@keyframes tsem-slide{to{background-position:22.6px 0}}',
+	'.tsem-hero.tsem-changing{border:2px solid var(--c);background:linear-gradient(180deg,rgba(var(--glow),.16),#121826 80%);background-size:100% 100%;animation:none}',
+	'.tsem-prog{height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden}.tsem-prog i{display:block;height:100%;width:34%;border-radius:3px;background:var(--c);box-shadow:0 0 10px rgba(var(--glow),.8);animation:tsem-sweep 1.2s ease-in-out infinite}',
+	'.tsem-tile.tsem-going{border:2px solid var(--c);position:relative;overflow:visible}.tsem-tile.tsem-going:before{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--c);pointer-events:none;animation:tsem-ring 1.2s ease-out infinite}',
+	'.tsem-tile.tsem-leaving{opacity:.5;transition:opacity .4s}.tsem-badge.tsem-bl{background:#64748b}',
+	'.tsem-spin{display:inline-block;width:.8em;height:.8em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:.4em;vertical-align:-.1em;animation:tsem-rot .8s linear infinite}',
+	'@keyframes tsem-sweep{0%{margin-left:-34%}100%{margin-left:100%}}@keyframes tsem-ring{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.07);opacity:0}}@keyframes tsem-rot{to{transform:rotate(360deg)}}',
+	'@media (prefers-reduced-motion:reduce){.tsem-prog i{animation:none;margin-left:0;width:100%}.tsem-tile.tsem-going:before,.tsem-spin{animation:none}}',
 	'@keyframes tsem-neon{0%,100%{box-shadow:0 0 6px 0 rgba(var(--glow),.55),inset 0 0 8px 0 rgba(var(--glow),.25)}50%{box-shadow:0 0 22px 3px rgba(var(--glow),.85),inset 0 0 16px 0 rgba(var(--glow),.4)}}',
 	'@keyframes tsem-flash{0%,88%{opacity:0}90%{opacity:.95}91.5%{opacity:.1}93%{opacity:.8}95%{opacity:0}100%{opacity:0}}',
 	'@keyframes tsem-zap{0%,88%{opacity:0}90%{opacity:1}91.5%{opacity:.15}93%{opacity:1}95.5%{opacity:0}100%{opacity:0}}',
@@ -389,7 +396,7 @@ var CSS = [
 return {
 	name: 'tsem',
 	data: function() {
-		return { l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
+		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
 	},
 	created: function() {
 		var self = this;
@@ -448,12 +455,20 @@ return {
 			else s.nets = s.nets.concat([ n.cidr ]);
 		},
 		/* run a change, show requested vs. what the controller's status says, keep refreshing until settled (~40 s) */
-		act: function(p) {
+		act: function(p, want) {
 			var self = this, key0 = self.pathKey();
 			self.busy = true;
+			var chg = want ? { id: Date.now() + '-' + Math.random(), want: want, since: Date.now(), slow: false } : null;
+			var mine = function() { return !!(chg && self.change && self.change.id === chg.id); };
+			/* progress is visible from the click on: the call itself can take several seconds */
+			if (chg) self.change = chg;
 			return p.then(function(reply) {
 				self.say(Logic.resultText(reply, self.l), reply.ok === false);
 				if (reply.status) self.status = reply.status;
+				if (chg) {
+					if (reply.ok === false) { if (mine()) self.change = null; return; }
+					return self.followChange(chg, key0);
+				}
 				var tries = 0;
 				(function again() {
 					if (tries++ >= 8) return;
@@ -471,17 +486,37 @@ return {
 						}).catch(function() {});
 					}, 5000);
 				})();
-			}).catch(function(e) { self.say(T('error', self.l) + ': ' + e.message, true); })
+			}).catch(function(e) { if (mine()) self.change = null; self.say(T('error', self.l) + ': ' + e.message, true); })
 				.then(function() { self.busy = false; });
 		},
-		toBlocked: function() { return this.act(this.call('set_mode', { mode: 'blocked', source: 'gui' })); },
-		toSplit: function() { return this.act(this.call('set_mode', { mode: 'split', source: 'gui' })); },
-		toGerman: function() { return this.act(this.call('set_mode', { mode: 'german', source: 'gui' })); },
+		/* poll every 1.5 s until the chosen mode is in force (or 120 s); after 30 s the banner says it takes longer */
+		followChange: function(chg, key0) {
+			var self = this;
+			return new Promise(function(resolve) {
+				(function again() {
+					if (!self.change || self.change.id !== chg.id) return resolve();
+					if (self.status && self.status.mode === chg.want && Logic.describe(self.status, self.l).reachedOk) {
+						self.change = null;
+						self.say(T('result_reached', self.l) + ': ' + Logic.describe(self.status, self.l).headline, false);
+						if (self.pathKey() !== key0 && !self.egressBusy) { self.egressAuto = self.pathKey(); self.checkEgress(); }
+						return resolve();
+					}
+					if (Date.now() - chg.since > 120000) { self.change = null; return resolve(); }
+					if (Date.now() - chg.since > 30000 && !self.change.slow) self.change = Object.assign({}, self.change, { slow: true });
+					setTimeout(function() {
+						self.call('status').then(function(r) { self.status = r.status; }).catch(function() {}).then(again);
+					}, 1500);
+				})();
+			});
+		},
+		toBlocked: function() { return this.act(this.call('set_mode', { mode: 'blocked', source: 'gui' }), 'blocked'); },
+		toSplit: function() { return this.act(this.call('set_mode', { mode: 'split', source: 'gui' }), 'split'); },
+		toGerman: function() { return this.act(this.call('set_mode', { mode: 'german', source: 'gui' }), 'german'); },
 		toDirect: function() {
 			if (typeof window !== 'undefined' && !window.confirm(T('confirm_direct', this.l))) return null;
 			var p = { mode: 'direct', source: 'gui', confirm: true };
 			if (this.directFor) p.duration = this.directFor;
-			return this.act(this.call('set_mode', p));
+			return this.act(this.call('set_mode', p), 'direct');
 		},
 		/* DIRECT again without a duration removes a running timer: DIRECT stays until the user changes it */
 		/* profiles: named exit-node lists. The list comes from the router; a switch never opens the kill switch */
@@ -635,14 +670,14 @@ return {
 		function probeKind(p) { return p === 'egress' ? 'ok' : (p === 'unreachable' || p === 'rejected' || p === 'egress-fail') ? 'bad' : p === 'reach' ? 'warn' : 'mute'; }
 		function btn(id, label, fn, cls) { return h('button', { class: 'tsem-btn ' + (cls || ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: fn } }, label); }
 		function tile(key, id, title, sub, fn) {
-			var on = curKey === key, pend = !on && wantKey === key;
-			return h('button', { class: 'tsem-tile tsem-t-' + key + (on ? ' tsem-on tsem-neon' : '') + (key === 'direct' || key === 'blocked' ? ' tsem-zapper' : '') + (pend ? ' tsem-pend' : ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null, 'aria-pressed': on ? 'true' : 'false' }, on: { click: fn } }, [
+			var chg = self.change, on = curKey === key && !chg, pend = chg ? chg.want === key : (curKey !== key && wantKey === key), leaving = !!chg && curKey === key && chg.want !== key;
+			return h('button', { class: 'tsem-tile tsem-t-' + key + (on ? ' tsem-on tsem-neon' : '') + (key === 'direct' || key === 'blocked' ? ' tsem-zapper' : '') + (pend ? ' tsem-pend' : '') + (chg && pend ? ' tsem-going' : '') + (leaving ? ' tsem-leaving' : ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null, 'aria-pressed': on ? 'true' : 'false' }, on: { click: fn } }, [
 				/* DIRECT and BLOCKED glow while they are really active: a stripe band on top, a bolt every 3 seconds, a label at the bottom */
 				el('span', 'tsem-stripe', ''),
 				(key === 'direct' || key === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
 				el('span', 'tsem-tic', [ icon(key === 'german' ? 'globe' : key === 'split' ? 'split' : key === 'direct' ? 'shieldslash' : 'ban', 20) ]), el('span', 'tsem-tt', title), el('span', 'tsem-ts', sub),
 				el('span', 'tsem-lbl', T('tile.lbl_' + key, l)),
-				on ? el('span', 'tsem-badge', T('tile.current', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null)
+				on ? el('span', 'tsem-badge', T('tile.current', l)) : (chg && pend ? el('span', 'tsem-badge tsem-bw', [ el('i', 'tsem-spin', ''), T('tile.going', l) ]) : leaving ? el('span', 'tsem-badge tsem-bl', T('tile.leaving', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null))
 			]);
 		}
 		function sw(id, key) {
@@ -734,14 +769,17 @@ return {
 
 		var heroIcon = !has ? 'alert' : d.tone === 'ok' ? 'shieldok' : d.tone === 'info' ? 'sync' : d.tone === 'bad' ? 'alert' : (st.mode === 'direct' ? 'shieldoff' : 'shield');
 		/* the banner glows when the chosen mode is really in force; BLOCKED only when it was chosen (an outage in EXIT mode is a failure, not a mode) */
-		var hKey = !has || !curKey || st.state === 'SECONDARY_ACTIVE' ? '' : curKey === 'blocked' ? (st.mode === 'blocked' && st.guard === 'blocked' ? 'blocked' : '') : (d.reachedOk ? curKey : '');
-		kids.push(el('section', 'tsem-hero tsem-tone-' + d.tone + (has && st.state === 'SECONDARY_ACTIVE' ? ' tsem-fail' : '') + (hKey ? ' tsem-neon tsem-h-' + hKey + (hKey === 'direct' || hKey === 'blocked' ? ' tsem-zapper' : '') : ''), [
+		var chg0 = self.change;
+		var hKey = chg0 || !has || !curKey || st.state === 'SECONDARY_ACTIVE' ? '' : curKey === 'blocked' ? (st.mode === 'blocked' && st.guard === 'blocked' ? 'blocked' : '') : (d.reachedOk ? curKey : '');
+		kids.push(el('section', 'tsem-hero tsem-tone-' + d.tone + (chg0 ? ' tsem-changing tsem-h-' + chg0.want : '') + (has && st.state === 'SECONDARY_ACTIVE' ? ' tsem-fail' : '') + (hKey ? ' tsem-neon tsem-h-' + hKey + (hKey === 'direct' || hKey === 'blocked' ? ' tsem-zapper' : '') : ''), [
 			hKey ? el('span', 'tsem-stripe', '') : null,
 			(hKey === 'direct' || hKey === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
 			el('div', 'tsem-hero-top', [
 				el('span', 'tsem-pulse' + (d.tone === 'info' ? ' tsem-anim' : ''), [ icon(heroIcon, 30) ]),
-				el('div', 'tsem-hero-txt', [ el('div', 'tsem-title', T('title', l)), el('div', 'tsem-headline', d.headline, { id: 'tsem-headline' }) ])
+				el('div', 'tsem-hero-txt', [ el('div', 'tsem-title', T('title', l)), el('div', 'tsem-headline', chg0 ? (chg0.slow ? T('change.slow', l) : T('change.to', l).replace('{m}', T('mode.' + chg0.want, l))) : d.headline, { id: 'tsem-headline' }) ])
 			]),
+			chg0 ? el('div', 'tsem-prog', [ el('i', '', '') ]) : null,
+			chg0 && chg0.slow ? el('div', 'tsem-hero-hint', d.headline) : null,
 			hKey ? el('span', 'tsem-lbl', T('tile.lbl_' + hKey, l)) : null
 		]));
 		d.alerts.forEach(function(a) { kids.push(el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', a) ])); });

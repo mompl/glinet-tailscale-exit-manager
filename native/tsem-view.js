@@ -152,6 +152,13 @@ var CSS = [
 	'.tsem-tile.tsem-neon .tsem-tic{color:var(--c);filter:drop-shadow(0 0 6px var(--c))}',
 	'.tsem-tile.tsem-neon .tsem-badge{display:none}',
 	'@keyframes tsem-slide{to{background-position:22.6px 0}}',
+	'.tsem-hero.tsem-changing{border:2px solid var(--c);background:linear-gradient(180deg,rgba(var(--glow),.16),#121826 80%);background-size:100% 100%;animation:none}',
+	'.tsem-prog{height:6px;border-radius:3px;background:rgba(255,255,255,.18);margin-top:12px;overflow:hidden}.tsem-prog i{display:block;height:100%;width:34%;border-radius:3px;background:var(--c);box-shadow:0 0 10px rgba(var(--glow),.8);animation:tsem-sweep 1.2s ease-in-out infinite}',
+	'.tsem-tile.tsem-going{border:2px solid var(--c);position:relative;overflow:visible}.tsem-tile.tsem-going:before{content:"";position:absolute;inset:-2px;border-radius:inherit;border:2px solid var(--c);pointer-events:none;animation:tsem-ring 1.2s ease-out infinite}',
+	'.tsem-tile.tsem-leaving{opacity:.5;transition:opacity .4s}.tsem-badge.tsem-bl{background:#64748b}',
+	'.tsem-spin{display:inline-block;width:.8em;height:.8em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:.4em;vertical-align:-.1em;animation:tsem-rot .8s linear infinite}',
+	'@keyframes tsem-sweep{0%{margin-left:-34%}100%{margin-left:100%}}@keyframes tsem-ring{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.07);opacity:0}}@keyframes tsem-rot{to{transform:rotate(360deg)}}',
+	'@media (prefers-reduced-motion:reduce){.tsem-prog i{animation:none;margin-left:0;width:100%}.tsem-tile.tsem-going:before,.tsem-spin{animation:none}}',
 	'@keyframes tsem-neon{0%,100%{box-shadow:0 0 6px 0 rgba(var(--glow),.55),inset 0 0 8px 0 rgba(var(--glow),.25)}50%{box-shadow:0 0 22px 3px rgba(var(--glow),.85),inset 0 0 16px 0 rgba(var(--glow),.4)}}',
 	'@keyframes tsem-flash{0%,88%{opacity:0}90%{opacity:.95}91.5%{opacity:.1}93%{opacity:.8}95%{opacity:0}100%{opacity:0}}',
 	'@keyframes tsem-zap{0%,88%{opacity:0}90%{opacity:1}91.5%{opacity:.15}93%{opacity:1}95.5%{opacity:0}100%{opacity:0}}',
@@ -166,7 +173,7 @@ var CSS = [
 return {
 	name: 'tsem',
 	data: function() {
-		return { l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
+		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
 	},
 	created: function() {
 		var self = this;
@@ -225,12 +232,20 @@ return {
 			else s.nets = s.nets.concat([ n.cidr ]);
 		},
 		/* run a change, show requested vs. what the controller's status says, keep refreshing until settled (~40 s) */
-		act: function(p) {
+		act: function(p, want) {
 			var self = this, key0 = self.pathKey();
 			self.busy = true;
+			var chg = want ? { id: Date.now() + '-' + Math.random(), want: want, since: Date.now(), slow: false } : null;
+			var mine = function() { return !!(chg && self.change && self.change.id === chg.id); };
+			/* progress is visible from the click on: the call itself can take several seconds */
+			if (chg) self.change = chg;
 			return p.then(function(reply) {
 				self.say(Logic.resultText(reply, self.l), reply.ok === false);
 				if (reply.status) self.status = reply.status;
+				if (chg) {
+					if (reply.ok === false) { if (mine()) self.change = null; return; }
+					return self.followChange(chg, key0);
+				}
 				var tries = 0;
 				(function again() {
 					if (tries++ >= 8) return;
@@ -248,17 +263,37 @@ return {
 						}).catch(function() {});
 					}, 5000);
 				})();
-			}).catch(function(e) { self.say(T('error', self.l) + ': ' + e.message, true); })
+			}).catch(function(e) { if (mine()) self.change = null; self.say(T('error', self.l) + ': ' + e.message, true); })
 				.then(function() { self.busy = false; });
 		},
-		toBlocked: function() { return this.act(this.call('set_mode', { mode: 'blocked', source: 'gui' })); },
-		toSplit: function() { return this.act(this.call('set_mode', { mode: 'split', source: 'gui' })); },
-		toGerman: function() { return this.act(this.call('set_mode', { mode: 'german', source: 'gui' })); },
+		/* poll every 1.5 s until the chosen mode is in force (or 120 s); after 30 s the banner says it takes longer */
+		followChange: function(chg, key0) {
+			var self = this;
+			return new Promise(function(resolve) {
+				(function again() {
+					if (!self.change || self.change.id !== chg.id) return resolve();
+					if (self.status && self.status.mode === chg.want && Logic.describe(self.status, self.l).reachedOk) {
+						self.change = null;
+						self.say(T('result_reached', self.l) + ': ' + Logic.describe(self.status, self.l).headline, false);
+						if (self.pathKey() !== key0 && !self.egressBusy) { self.egressAuto = self.pathKey(); self.checkEgress(); }
+						return resolve();
+					}
+					if (Date.now() - chg.since > 120000) { self.change = null; return resolve(); }
+					if (Date.now() - chg.since > 30000 && !self.change.slow) self.change = Object.assign({}, self.change, { slow: true });
+					setTimeout(function() {
+						self.call('status').then(function(r) { self.status = r.status; }).catch(function() {}).then(again);
+					}, 1500);
+				})();
+			});
+		},
+		toBlocked: function() { return this.act(this.call('set_mode', { mode: 'blocked', source: 'gui' }), 'blocked'); },
+		toSplit: function() { return this.act(this.call('set_mode', { mode: 'split', source: 'gui' }), 'split'); },
+		toGerman: function() { return this.act(this.call('set_mode', { mode: 'german', source: 'gui' }), 'german'); },
 		toDirect: function() {
 			if (typeof window !== 'undefined' && !window.confirm(T('confirm_direct', this.l))) return null;
 			var p = { mode: 'direct', source: 'gui', confirm: true };
 			if (this.directFor) p.duration = this.directFor;
-			return this.act(this.call('set_mode', p));
+			return this.act(this.call('set_mode', p), 'direct');
 		},
 		/* DIRECT again without a duration removes a running timer: DIRECT stays until the user changes it */
 		/* profiles: named exit-node lists. The list comes from the router; a switch never opens the kill switch */
@@ -412,14 +447,14 @@ return {
 		function probeKind(p) { return p === 'egress' ? 'ok' : (p === 'unreachable' || p === 'rejected' || p === 'egress-fail') ? 'bad' : p === 'reach' ? 'warn' : 'mute'; }
 		function btn(id, label, fn, cls) { return h('button', { class: 'tsem-btn ' + (cls || ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: fn } }, label); }
 		function tile(key, id, title, sub, fn) {
-			var on = curKey === key, pend = !on && wantKey === key;
-			return h('button', { class: 'tsem-tile tsem-t-' + key + (on ? ' tsem-on tsem-neon' : '') + (key === 'direct' || key === 'blocked' ? ' tsem-zapper' : '') + (pend ? ' tsem-pend' : ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null, 'aria-pressed': on ? 'true' : 'false' }, on: { click: fn } }, [
+			var chg = self.change, on = curKey === key && !chg, pend = chg ? chg.want === key : (curKey !== key && wantKey === key), leaving = !!chg && curKey === key && chg.want !== key;
+			return h('button', { class: 'tsem-tile tsem-t-' + key + (on ? ' tsem-on tsem-neon' : '') + (key === 'direct' || key === 'blocked' ? ' tsem-zapper' : '') + (pend ? ' tsem-pend' : '') + (chg && pend ? ' tsem-going' : '') + (leaving ? ' tsem-leaving' : ''), attrs: { id: id, type: 'button', disabled: self.busy ? 'disabled' : null, 'aria-pressed': on ? 'true' : 'false' }, on: { click: fn } }, [
 				/* DIRECT and BLOCKED glow while they are really active: a stripe band on top, a bolt every 3 seconds, a label at the bottom */
 				el('span', 'tsem-stripe', ''),
 				(key === 'direct' || key === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
 				el('span', 'tsem-tic', [ icon(key === 'german' ? 'globe' : key === 'split' ? 'split' : key === 'direct' ? 'shieldslash' : 'ban', 20) ]), el('span', 'tsem-tt', title), el('span', 'tsem-ts', sub),
 				el('span', 'tsem-lbl', T('tile.lbl_' + key, l)),
-				on ? el('span', 'tsem-badge', T('tile.current', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null)
+				on ? el('span', 'tsem-badge', T('tile.current', l)) : (chg && pend ? el('span', 'tsem-badge tsem-bw', [ el('i', 'tsem-spin', ''), T('tile.going', l) ]) : leaving ? el('span', 'tsem-badge tsem-bl', T('tile.leaving', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null))
 			]);
 		}
 		function sw(id, key) {
@@ -511,14 +546,17 @@ return {
 
 		var heroIcon = !has ? 'alert' : d.tone === 'ok' ? 'shieldok' : d.tone === 'info' ? 'sync' : d.tone === 'bad' ? 'alert' : (st.mode === 'direct' ? 'shieldoff' : 'shield');
 		/* the banner glows when the chosen mode is really in force; BLOCKED only when it was chosen (an outage in EXIT mode is a failure, not a mode) */
-		var hKey = !has || !curKey || st.state === 'SECONDARY_ACTIVE' ? '' : curKey === 'blocked' ? (st.mode === 'blocked' && st.guard === 'blocked' ? 'blocked' : '') : (d.reachedOk ? curKey : '');
-		kids.push(el('section', 'tsem-hero tsem-tone-' + d.tone + (has && st.state === 'SECONDARY_ACTIVE' ? ' tsem-fail' : '') + (hKey ? ' tsem-neon tsem-h-' + hKey + (hKey === 'direct' || hKey === 'blocked' ? ' tsem-zapper' : '') : ''), [
+		var chg0 = self.change;
+		var hKey = chg0 || !has || !curKey || st.state === 'SECONDARY_ACTIVE' ? '' : curKey === 'blocked' ? (st.mode === 'blocked' && st.guard === 'blocked' ? 'blocked' : '') : (d.reachedOk ? curKey : '');
+		kids.push(el('section', 'tsem-hero tsem-tone-' + d.tone + (chg0 ? ' tsem-changing tsem-h-' + chg0.want : '') + (has && st.state === 'SECONDARY_ACTIVE' ? ' tsem-fail' : '') + (hKey ? ' tsem-neon tsem-h-' + hKey + (hKey === 'direct' || hKey === 'blocked' ? ' tsem-zapper' : '') : ''), [
 			hKey ? el('span', 'tsem-stripe', '') : null,
 			(hKey === 'direct' || hKey === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
 			el('div', 'tsem-hero-top', [
 				el('span', 'tsem-pulse' + (d.tone === 'info' ? ' tsem-anim' : ''), [ icon(heroIcon, 30) ]),
-				el('div', 'tsem-hero-txt', [ el('div', 'tsem-title', T('title', l)), el('div', 'tsem-headline', d.headline, { id: 'tsem-headline' }) ])
+				el('div', 'tsem-hero-txt', [ el('div', 'tsem-title', T('title', l)), el('div', 'tsem-headline', chg0 ? (chg0.slow ? T('change.slow', l) : T('change.to', l).replace('{m}', T('mode.' + chg0.want, l))) : d.headline, { id: 'tsem-headline' }) ])
 			]),
+			chg0 ? el('div', 'tsem-prog', [ el('i', '', '') ]) : null,
+			chg0 && chg0.slow ? el('div', 'tsem-hero-hint', d.headline) : null,
 			hKey ? el('span', 'tsem-lbl', T('tile.lbl_' + hKey, l)) : null
 		]));
 		d.alerts.forEach(function(a) { kids.push(el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', a) ])); });
