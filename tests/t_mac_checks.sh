@@ -44,13 +44,13 @@ test_mac_api_check_without_credentials_proves_refusals_and_marks_the_rest_unveri
 
 test_mac_api_check_with_credentials_exercises_read_and_the_write_path() {
 	_mc_setup
-	go_german 8
+	go_exit 8
 	_seq=$(st seq)
 	_o=$(TSEM_API_PASSWORD=pw API_USER=admin mac_api_gui_check 2>&1); _rc=$?; _mc_stop
 	assert_eq rc 0 "$_rc"
 	assert_contains badpass "PASS  mac.api.badpass" "$_o"
 	assert_contains rw "PASS  mac.api.auth.rw" "$_o"
-	assert_eq "mode unchanged by the check" german "$(st mode)"
+	assert_eq "mode unchanged by the check" exit "$(st mode)"
 	assert_eq "the no-op request did not write a new intent" "$_seq" "$(st seq)"
 }
 
@@ -86,7 +86,7 @@ test_mac_gui_check_distinguishes_missing_view_from_missing_luci() {
 
 test_mac_ha_check_compares_home_assistant_with_the_router() {
 	_mc_setup
-	go_german 8
+	go_exit 8
 	_o=$(mac_ha_check 2>&1); _rc=$?
 	assert_eq rc 0 "$_rc"
 	assert_contains unv "UNVERIFIED: no --ha-url" "$_o"

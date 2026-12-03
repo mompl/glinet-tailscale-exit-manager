@@ -14,8 +14,12 @@ def derive(st: dict) -> dict:
     guard = st.get("guard", "none")
     # DIRECT with a device list keeps the listed devices blocked (guard blocked, scope split); that is the DIRECT of 1.3
     held = guard == "blocked" and st.get("scope") == "split"
-    if mode in ("german", "split"):
+    if mode == "german":  # 1.3.x routers
+        mode = "exit"
+    if mode in ("exit", "split"):
         reached = state in ("PRIMARY_ACTIVE", "SECONDARY_ACTIVE")
+    elif mode == "blocked":
+        reached = guard == "blocked"  # BLOCKED is in force when the guard really is closed (the GUI uses the same test)
     else:
         reached = mode == "direct" and state == "DISABLED" and (guard == "open" or held)
     active = st.get("active_exit") if state in ACTIVE_STATES else None

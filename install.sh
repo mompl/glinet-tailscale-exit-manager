@@ -2,7 +2,7 @@
 # tsem installer. Repeatable, transactional, never starts anything.
 #
 #   sh install.sh [--root DIR] [--yes] [--enable|--no-enable] [--keep-gl-hook] [--no-firewall-include]
-#                 [--initial-mode direct|german] [--force] [--components core,api,luci-gui,masq] [--no-service-reload]
+#                 [--initial-mode direct|exit] [--force] [--components core,api,luci-gui,masq] [--no-service-reload]
 #                 [--no-native-gui] [--no-hw-switch] [--accept-undocumented-native-gui] [--native-index N] [--native-reference FILE]
 #   sh install.sh --rollback [--root DIR] [--yes]      undo the LAST install/upgrade
 #   sh install.sh --recover  [--root DIR] [--yes]      undo an install that was interrupted (killed, ssh lost)
@@ -66,7 +66,8 @@ while [ $# -gt 0 ]; do
 	*) echo "unknown option: $1" >&2; exit 2 ;;
 	esac
 done
-case $INITIAL in direct | german) ;; *) echo "invalid --initial-mode" >&2; exit 2 ;; esac
+[ "$INITIAL" != german ] || INITIAL=exit
+case $INITIAL in direct | exit) ;; *) echo "invalid --initial-mode" >&2; exit 2 ;; esac
 [ -n "$COMPONENTS" ] || { echo "--components needs at least one of core,api,native-gui,luci-gui,masq" >&2; exit 2; }
 _norm=''
 for _c in $(printf '%s' "$COMPONENTS" | tr ',' ' '); do
@@ -598,10 +599,10 @@ S|firewall|$BK/files/etc/config/firewall"
 		else
 			# A leftover/corrupt intent is NOT silently replaced (that could turn an unknown state into DIRECT)
 			# and NOT silently kept as if it were fine: a copy is saved, the file stays untouched, and tsem
-			# treats it as BLOCKED until the user decides with `tsem set german|direct`.
+			# treats it as BLOCKED until the user decides with `tsem set exit|direct`.
 			cp -p "$CONF_DIR/intent" "$CONF_DIR/intent.invalid-$STAMP" 2>/dev/null && jlog "created|/etc/tsem/intent.invalid-$STAMP"
 			say "  WARNING: existing /etc/tsem/intent is INVALID ($(printf '%s' "$INTENT_OUT" | sed -n 's/.*reason=\([a-z-]*\).*/\1/p' | head -n 1)); copy saved as intent.invalid-$STAMP."
-			say "           Left untouched. tsem treats it as BLOCKED (never DIRECT). Decide explicitly: tsem set german|direct"
+			say "           Left untouched. tsem treats it as BLOCKED (never DIRECT). Decide explicitly: tsem set exit|direct"
 		fi
 	else
 		tick_fail_point || abort_rollback "simulated failure"

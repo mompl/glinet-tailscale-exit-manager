@@ -22,7 +22,7 @@ The physical GL.iNet switch in the OFF position does the same thing through the 
 
 ## 3. You want GERMAN back
 
-    tsem set german      # or: tsem set blocked   (closed on purpose, no exit node)
+    tsem set exit      # or: tsem set blocked   (closed on purpose, no exit node)
     tsem status
 
 If both exit nodes are down the state is BLOCKED and stays so until one comes back; it never falls back to the WAN.

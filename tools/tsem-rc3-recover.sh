@@ -27,7 +27,7 @@
 #     installed RC2/RC3 files;
 #   - an interrupted install (/etc/tsem/backup/INPROGRESS) is first replayed from its persistent journal
 #     (`install.sh --recover --yes`, nothing else is ever run from install.sh), then the guard is re-applied;
-#   - if the intent says german, the kill switch stays closed (guard german, or blocked when no
+#   - if the intent says exit, the kill switch stays closed (guard exit, or blocked when no
 #     exit node is usable). A router without Internet in that state is the intended result.
 # Rollback to RC2 and "return to direct" are separate, explicit commands of tsem-rc3-active.sh.
 
@@ -103,7 +103,7 @@ do_recover() {
 	fi
 	# 4. let the real controller (no simulation) choose the exit node again
 	_mode=$(kv "$("$TSEM" status 2>/dev/null)" mode)
-	if [ "$_mode" = german ]; then
+	if [ "$_mode" = exit ]; then
 		_i=0
 		while [ "$_i" -lt "${AR_RECOVER_TICKS:-24}" ]; do
 			"$TSEM" tick >/dev/null 2>&1
@@ -116,7 +116,7 @@ do_recover() {
 	_g=$(kv "$_post" guard)
 	rlog "after: mode=$(kv "$_post" mode) state=$(kv "$_post" state) guard=$_g exit=$(kv "$_post" exit_node) leak_risk=$(kv "$_post" leak_risk)"
 	case $_g in
-	german)
+	exit)
 		case $(kv "$_post" state) in
 		PRIMARY_ACTIVE | SECONDARY_ACTIVE)
 			# the state label alone is not proof: a router-own HTTPS request through the active exit node must work (no change is made)
@@ -131,7 +131,7 @@ do_recover() {
 				fi
 			fi
 			echo "RECOVERY_RESULT=ok"; rlog "RECOVERY ok: kill switch closed, exit node active, router-own HTTPS request works"; return 0 ;;
-		*) echo "RECOVERY_RESULT=degraded"; rlog "RECOVERY degraded: kill switch closed (guard german), exit node not (yet) usable"; return 0 ;;
+		*) echo "RECOVERY_RESULT=degraded"; rlog "RECOVERY degraded: kill switch closed (guard exit), exit node not (yet) usable"; return 0 ;;
 		esac ;;
 	blocked)
 		echo "RECOVERY_RESULT=blocked"
@@ -176,7 +176,7 @@ check)
 	_bad=''
 	[ -x "$TSEM" ] || _bad="$_bad tsem-missing"
 	_s=$("$TSEM" status 2>/dev/null)
-	case $(kv "$_s" guard) in german | blocked | open | inconsistent | none) ;; *) _bad="$_bad tsem-status-unparsable" ;; esac
+	case $(kv "$_s" guard) in exit | blocked | open | inconsistent | none) ;; *) _bad="$_bad tsem-status-unparsable" ;; esac
 	[ -x "$INITD/tailscale" ] || _bad="$_bad no-tailscale-init"
 	command -v logger >/dev/null 2>&1 || _bad="$_bad no-logger"
 	command -v ps >/dev/null 2>&1 || _bad="$_bad no-ps"

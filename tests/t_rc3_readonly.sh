@@ -10,7 +10,7 @@ _ro_setup() {
 	F=$T/f; RT=$T/rt; FB=$T/fbin
 	mkdir -p "$F" "$RT/etc/config" "$RT/etc/tsem" "$RT/etc/rc.d" "$FB"
 	printf 'config defaults\n' >"$RT/etc/config/firewall"
-	printf 'v=1\nmode=german\n' >"$RT/etc/tsem/intent"
+	printf 'v=1\nmode=exit\n' >"$RT/etc/tsem/intent"
 	printf '%s\n' '-A FORWARD -i br-lan -o tailscale0 -j ACCEPT' >"$F/ipt.rules"
 	printf '%s\n' '-A FORWARD -i br-lan -j DROP' >"$F/ip6t.rules"
 	printf '%s\n' '0: from all lookup local' '5280: from all iif br-lan lookup main suppress_prefixlength 0' '5290: from all iif br-lan prohibit' '32766: from all lookup main' >"$F/rules4"

@@ -3,7 +3,7 @@
 #
 # Intent file (never sourced; parsed key by key):
 #   v=1
-#   mode=direct|german|blocked|split   (split: only the devices on TSEM_SPLIT_MACS use the exit node, everything else is direct)
+#   mode=direct|exit|blocked|split   (split: only the devices on TSEM_SPLIT_MACS use the exit node, everything else is direct)
 #   failover=auto|off
 #   seq=<monotonic counter>
 #   ts=<unix time>
@@ -54,7 +54,8 @@ intent_read() {
 		esac
 	done <"$_ir_f"
 	[ "$_ir_v" = 1 ] || { I_WHY=version; return 2; }
-	case $_ir_mode in direct | german | blocked | split) ;; *) I_WHY=mode; return 2 ;; esac
+	[ "$_ir_mode" != german ] || _ir_mode=exit   # 1.3.x wrote german: still valid, rewritten as exit on the next write
+	case $_ir_mode in direct | exit | blocked | split) ;; *) I_WHY=mode; return 2 ;; esac
 	case $_ir_fo in auto | off) ;; *) I_WHY=failover; return 2 ;; esac
 	is_uint "$_ir_seq" && is_epoch "$_ir_ts" || { I_WHY=seq-ts; return 2; }
 	case $_ir_src in '' | *[!a-z0-9_-]*) I_WHY=source; return 2 ;; esac

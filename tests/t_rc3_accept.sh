@@ -9,7 +9,7 @@ _acc_fix() {
 	RT=$T/rt
 	mkdir -p "$RT/etc/tsem" "$RT/etc/gl-switch.d" "$RT/etc/config"
 	printf '#!/bin/sh\ntailscale set --exit-node=100.64.0.30\n' >"$RT/etc/gl-switch.d/tailscale-de.sh"
-	printf 'v=1\nmode=german\ncrc=bad\n' >"$RT/etc/tsem/intent"
+	printf 'v=1\nmode=exit\ncrc=bad\n' >"$RT/etc/tsem/intent"
 	printf "config defaults\n" >"$RT/etc/config/firewall"
 }
 

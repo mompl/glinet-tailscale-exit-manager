@@ -102,6 +102,7 @@ def install_stub():
     mod("homeassistant.helpers.device_registry", DeviceInfo=dict)
     mod("homeassistant.helpers.aiohttp_client", async_get_clientsession=lambda *a, **k: None)
     mod("homeassistant.components.switch", SwitchEntity=object)
+    mod("homeassistant.components.select", SelectEntity=object)
     mod("homeassistant.components.sensor", SensorEntity=object)
 
     class BSDC:
@@ -131,6 +132,7 @@ pkg = importlib.import_module("custom_components.tsem")
 api = importlib.import_module("custom_components.tsem.api")
 coord_m = importlib.import_module("custom_components.tsem.coordinator")
 switch_m = importlib.import_module("custom_components.tsem.switch")
+select_m = importlib.import_module("custom_components.tsem.select")
 sensor_m = importlib.import_module("custom_components.tsem.sensor")
 binary_m = importlib.import_module("custom_components.tsem.binary_sensor")
 flow_m = importlib.import_module("custom_components.tsem.config_flow")
@@ -175,7 +177,7 @@ class PlatformTest(unittest.IsolatedAsyncioTestCase):
 
     async def entities(self):
         out = []
-        for m in (switch_m, sensor_m, binary_m):
+        for m in (switch_m, select_m, sensor_m, binary_m):
             await m.async_setup_entry(self.hass, self.entry, out.extend)
         return {e._key: e for e in out}
 
@@ -192,7 +194,7 @@ class PlatformTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(reached, self.coord.data["derived"]["reached"])
         if not reached:
             self.assertIsNone(ents["active_exit_node"].native_value)
-        self.assertEqual(ents["mode"].native_value, "german")
+        self.assertEqual(ents["mode"].native_value, "exit")
         self.assertTrue(ents["kill_switch"].is_on)
         self.assertFalse(ents["leak_risk"].is_on)
         await sw.async_turn_off()  # explicit DIRECT
@@ -201,6 +203,43 @@ class PlatformTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(ents["kill_switch"].is_on)
         self.assertEqual(ents["failover_status"].native_value, "inactive")
         self.assertEqual(sw.extra_state_attributes["reached"], True)
+
+    async def test_mode_select_sets_all_four_modes_and_shows_the_desired_one(self):
+        await self.coord.async_refresh()
+        ents = await self.entities()
+        sel = ents["mode_select"]
+        self.assertEqual(sel._attr_options, ["exit", "split", "direct", "blocked"])
+        self.assertIsNone(sel.current_option)  # no saved mode: unknown, not a guess
+        for mode in ("exit", "split", "blocked", "direct", "split"):
+            await sel.async_select_option(mode)
+            self.assertEqual(sel.current_option, mode)
+            self.assertEqual(self.coord.data["status"]["mode"], mode)
+            self.assertEqual(self.coord.data["status"]["source"], "ha")
+            self.assertEqual(ents["mode"].native_value, mode)  # same values as the operating-mode sensor
+            self.assertIn("reached", sel.extra_state_attributes)
+        await sel.async_select_option("blocked")
+        self.assertEqual(self.coord.data["status"]["guard"], "blocked")
+        self.assertTrue(sel.extra_state_attributes["reached"], "BLOCKED counts as reached when the guard is closed")
+        await sel.async_select_option("direct")
+        self.assertEqual(self.coord.data["status"]["guard"], "open")
+        self.assertTrue(sel.extra_state_attributes["reached"])
+
+    async def test_mode_select_rejects_unknown_options_without_a_request(self):
+        await self.coord.async_refresh()
+        ents = await self.entities()
+        with self.assertRaises(HAError):
+            await ents["mode_select"].async_select_option("open")
+        self.assertEqual(self._writes(), [])
+
+    async def test_mode_select_failed_change_raises_and_keeps_state(self):
+        await self.coord.async_refresh()
+        ents = await self.entities()
+        await ents["mode_select"].async_select_option("exit")
+        self.client._password = "wrong"
+        self.client._sid = None
+        with self.assertRaises(HAError):
+            await ents["mode_select"].async_select_option("direct")
+        self.assertEqual(ents["mode_select"].current_option, "exit")
 
     async def test_failed_change_raises_and_keeps_state(self):
         await self.coord.async_refresh()
@@ -235,7 +274,7 @@ class PlatformTest(unittest.IsolatedAsyncioTestCase):
         await self.coord.async_refresh()
         ents = await self.entities()
         await ents["mode_switch"].async_turn_on()
-        self.assertEqual(self.coord.data["status"]["mode"], "german")
+        self.assertEqual(self.coord.data["status"]["mode"], "exit")
         old = self.router
         before = len(self._writes(old))
         old.stop()
@@ -251,7 +290,7 @@ class PlatformTest(unittest.IsolatedAsyncioTestCase):
         await self.coord.async_refresh()
         self.assertTrue(self.coord.last_update_success)
         self.assertTrue(ents["connection"].is_on)
-        self.assertEqual(self.coord.data["status"]["mode"], "german")
+        self.assertEqual(self.coord.data["status"]["mode"], "exit")
         self.assertNotEqual(self.coord.data["status"].get("guard"), "open")
         self.assertTrue(ents["kill_switch"].is_on)
         self.assertEqual(self._writes(), [], "reconnect must issue reads only")

@@ -32,7 +32,7 @@ controller (`tsem set ... --source hw`). Nothing else changes modes, firewall ru
 | `nodes` | read | – | exit-capable tailnet peers with `online`, `exit_option`, `role` |
 | `events` | read | – | recent `tsem` log lines |
 | `diag` | read | – | `tsem diag` text (lines) |
-| `set_mode` | write | `{"mode":"german\|direct\|split\|blocked","source":"gui\|ha\|api","confirm":true}` | `requested`, `rc`, `message`, `status` **read after the change** |
+| `set_mode` | write | `{"mode":"exit\|direct\|split\|blocked","source":"gui\|ha\|api","confirm":true}` | `requested`, `rc`, `message`, `status` **read after the change** |
 | `profile_list` | read | – | `{"ok":true,"result":{"profiles":[{"name","nodes","label","active"}],"max":8,"active":"name"}}` (v1.3) |
 | `profile_save` / `profile_delete` | write | `{"name":"home"}` | like `set_mode`; saves the current exit nodes under that name / deletes the profile |
 | `serve_set` | write | `{"enable":true,"confirm":true}` (`confirm` only to switch on: it leaves the exit mode) | like `set_mode`; serve mode, see `docs/rc/serve.md` |
@@ -47,14 +47,14 @@ controller (`tsem set ... --source hw`). Nothing else changes modes, firewall ru
 Rules:
 
 * `direct` needs `"confirm":true` (it turns the protection off for everybody except the devices on the split list, which stay blocked). Without it: `code:"confirmation_required"`,
-  nothing changes. There is **no automatic transition from german/blocked to direct** anywhere.
+  nothing changes. There is **no automatic transition from exit/blocked to direct** anywhere.
 * A reply to a change always carries the status read **afterwards**. Clients show *requested* and *reached*
-  separately: `german` is only reached when `state` is `PRIMARY_ACTIVE`/`SECONDARY_ACTIVE`.
+  separately: `exit` is only reached when `state` is `PRIMARY_ACTIVE`/`SECONDARY_ACTIVE`.
 * Errors: `{"ok":false,"code":…,"error":…}` with codes `invalid_argument`, `confirmation_required`, `refused`,
   `backend`, `not_found`. Invalid configuration is rejected before anything is written
   (`tsem config set` validates, writes atomically, keeps a `.bak`, and resets the node verification **without**
   ever opening the guard).
-* Every change is logged by the controller with its source (`set german requested by source=gui …`), the API
+* Every change is logged by the controller with its source (`set exit requested by source=gui …`), the API
   adds no second log. `source` values are limited to `gui`, `ha`, `api`; `hw` is reserved for the switch hook (the hardware switch always wins: ON = EXIT, OFF = SPLIT, from any mode).
 * Concurrent changes are serialized by the controller's lock; the last writer wins and the intent file is never
   half written.
@@ -62,7 +62,7 @@ Rules:
 ## Examples
 
     ubus call tsem status
-    ubus call tsem set_mode '{"mode":"german","source":"api"}'
+    ubus call tsem set_mode '{"mode":"exit","source":"api"}'
     ubus call tsem set_mode '{"mode":"direct","confirm":true,"duration":"1h"}'   # DIRECT for one hour, then back (status: direct_until, direct_return)
     curl -s -d '{"jsonrpc":"2.0","id":1,"method":"call","params":["<session>","tsem","status",{}]}' http://ROUTER/ubus
 

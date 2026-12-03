@@ -108,11 +108,11 @@ async function main() {
 	// ---------- GERMAN while both nodes are down: requested != reached, no invented success
 	down(P1); down(P2);
 	requests.length = 0;
-	await click(m.tree, 'tsem-btn-german'); await settle();
+	await click(m.tree, 'tsem-btn-exit'); await settle();
 	let b = JSON.parse(requests[0].opts.body).params[3];
-	assert.deepStrictEqual(b, { m: 'set_mode', p: { mode: 'german', source: 'gui' } });
+	assert.deepStrictEqual(b, { m: 'set_mode', p: { mode: 'exit', source: 'gui' } });
 	t = text(m.tree());
-	assert.ok(/Requested: german/.test(t), t);
+	assert.ok(/Requested: exit/.test(t), t);
 	assert.ok(!/EXIT is active/.test(t), 'no invented success: ' + t);
 	tick(8); await m.vm.refresh();
 	assert.ok(/BLOCKED/.test(text(find(m.tree(), 'tsem-headline'))));
@@ -124,7 +124,7 @@ async function main() {
 	assert.ok(/EXIT is active via the primary/.test(text(find(m.tree(), 'tsem-headline'))), text(find(m.tree(), 'tsem-headline')));
 	t = text(m.tree());
 	assert.ok(/Internet through this node works \(verified\)/.test(t), t);
-	assert.ok(/tsem-neon/.test(heroCls(m.tree())) && /tsem-h-german/.test(heroCls(m.tree())) && !hasBolt(heroOf(m.tree())), 'EXIT: green banner, no bolt: ' + heroCls(m.tree()));
+	assert.ok(/tsem-neon/.test(heroCls(m.tree())) && /tsem-h-exit/.test(heroCls(m.tree())) && !hasBolt(heroOf(m.tree())), 'EXIT: green banner, no bolt: ' + heroCls(m.tree()));
 	assert.ok(/ALL VIA EXIT/.test(text(heroOf(m.tree()))), 'the EXIT banner carries its label');
 	assert.ok(/IPv6 protection\s+active \(checked\)/.test(t.replace(/\s+/g, ' ').replace(/ +/g, ' ')) || /active \(checked\)/.test(t));
 
@@ -132,7 +132,7 @@ async function main() {
 	confirmAnswer = false; requests.length = 0;
 	await m.vm.toDirect();
 	assert.strictEqual(requests.length, 0, 'declined confirmation must not call the API');
-	assert.strictEqual(plugin('status').status.mode, 'german');
+	assert.strictEqual(plugin('status').status.mode, 'exit');
 	confirmAnswer = true;
 	await click(m.tree, 'tsem-btn-direct'); await settle();
 	b = JSON.parse(requests[0].opts.body).params[3];
@@ -144,7 +144,7 @@ async function main() {
 	assert.strictEqual(refused.ok, false); assert.strictEqual(refused.code, 'confirmation_required');
 
 	// ---------- back to GERMAN, then save the configuration
-	await click(m.tree, 'tsem-btn-german'); await settle(); tick(8);
+	await click(m.tree, 'tsem-btn-exit'); await settle(); tick(8);
 	await m.vm.loadAll();
 	const tr = JSON.stringify(m.tree());
 	assert.ok(!tr.includes('100.64.0.99'), 'non-exit peer must not be offered');
@@ -259,7 +259,7 @@ async function main() {
 		const iMode = kidsText.findIndex(x => /Change mode/.test(x)), iPath = kidsText.findIndex(x => /Traffic path/.test(x)), iHero = kidsText.findIndex(x => /Tailscale Exit Manager/.test(x));
 		assert.ok(iHero >= 0 && iMode > iHero && iMode <= iHero + 2, 'the mode selection is the next card after the banner (and its alerts): ' + [iHero, iMode]);
 		assert.ok(iPath > iMode, 'the traffic path comes after the mode selection');
-		{ const hc = heroCls(mo.tree()), km = /tsem-h-(german|split|direct|blocked)/.exec(hc); assert.ok(/tsem-neon/.test(hc) && km, 'every active mode makes the banner glow: ' + hc); assert.strictEqual(hasBolt(heroOf(mo.tree())), km[1] === 'direct' || km[1] === 'blocked', 'the bolt belongs to DIRECT and BLOCKED only: ' + hc); }
+		{ const hc = heroCls(mo.tree()), km = /tsem-h-(exit|split|direct|blocked)/.exec(hc); assert.ok(/tsem-neon/.test(hc) && km, 'every active mode makes the banner glow: ' + hc); assert.strictEqual(hasBolt(heroOf(mo.tree())), km[1] === 'direct' || km[1] === 'blocked', 'the bolt belongs to DIRECT and BLOCKED only: ' + hc); }
 		mo.stop();
 	}
 
@@ -284,7 +284,7 @@ async function main() {
 		assert.ok(!/SPLIT sends only the devices ticked here/.test(text(mh.tree())), 'a second tap hides it again');
 		mh.stop();
 		delete global.window.localStorage;
-		mh = mount(comp); await settle(); assert.ok(find(mh.tree(), 'tsem-btn-german'), 'works without any storage'); mh.stop();
+		mh = mount(comp); await settle(); assert.ok(find(mh.tree(), 'tsem-btn-exit'), 'works without any storage'); mh.stop();
 	}
 
 	// ---------- DIRECT keeps the listed devices closed, and the tiles say so
@@ -346,7 +346,7 @@ async function main() {
 		{ let store = null; Object.defineProperty(mp.vm, 'change', { get() { return store; }, set(v) { store = v && JSON.parse(JSON.stringify(v)); }, configurable: true }); }
 		const cl = id => (find(mp.tree(), id).data.class || '');
 		const from = (heroCls(mp.tree()).match(/tsem-h-(\w+)/) || [])[1] || '';
-		const target = from === 'split' ? 'german' : 'split';
+		const target = from === 'split' ? 'exit' : 'split';
 		const pr = click(mp.tree, 'tsem-btn-' + target);
 		// synchronously after the click, before the controller has answered
 		assert.ok(/tsem-changing/.test(heroCls(mp.tree())) && /tsem-h-/.test(heroCls(mp.tree())), 'the banner shows the change at once: ' + heroCls(mp.tree()));

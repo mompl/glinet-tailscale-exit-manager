@@ -16,9 +16,9 @@ _ac_setup() {
 	echo "TSEM_VERSION=$_V" >"$RT/usr/lib/tsem/common.sh"
 	printf '#!/bin/sh\n' >"$RT/usr/sbin/tsem"; printf '#!/bin/sh\n' >"$RT/etc/init.d/tsem"; chmod +x "$RT/etc/init.d/tsem"
 	echo "config interface 'lan'" >"$RT/etc/config/network"; echo 'TSEM_X=1' >"$RT/etc/tsem/tsem.conf"
-	printf 'v=1\nmode=german\n' >"$RT/etc/tsem/intent"
+	printf 'v=1\nmode=exit\n' >"$RT/etc/tsem/intent"
 	echo "config defaults" >"$RT/etc/config/firewall"
-	echo german >"$F/mode"; echo PRIMARY_ACTIVE >"$F/state"; echo german >"$F/guard"; echo 100.64.0.30 >"$F/exit"
+	echo exit >"$F/mode"; echo PRIMARY_ACTIVE >"$F/state"; echo exit >"$F/guard"; echo 100.64.0.30 >"$F/exit"
 	cat >"$FB/tsem" <<'FEOF'
 #!/bin/sh
 echo "$* P=${TSEM_PRIMARY_NAME:-} S=${TSEM_SECONDARY_NAME:-}" >>"$FAKE_F/calls"
@@ -27,25 +27,25 @@ w() { echo "$2" >"$FAKE_F/$1"; }
 case $1 in
 status)
 	_leak=false; [ "$(g guard)" = open ] && [ "$(g mode)" != direct ] && _leak=true
-	_ks=false; case $(g guard) in german | blocked) _ks=true ;; esac
+	_ks=false; case $(g guard) in exit | blocked) _ks=true ;; esac
 	printf 'version=0.1.0-rc3\nmode=%s\nstate=%s\nguard=%s\nexit_node=%s\nkill_switch_active=%s\nleak_risk=%s\nprimary=100.64.0.30\nsecondary=100.64.0.31\nintent=ok\nseq=%s\nsource=%s\nhw_state=%s\n' \
 		"$(g mode)" "$(g state)" "$(g guard)" "$(g exit)" "$_ks" "$_leak" "$(g seq || echo 1)" "$(g source)" "$(g hw)" ;;
 tick)
-	[ "$(g mode)" = german ] || exit 0
+	[ "$(g mode)" = exit ] || exit 0
 	[ -e "$FAKE_F/reapply_broken" ] && exit 0
 	_pd=0 _sd=0
 	[ "${TSEM_PRIMARY_NAME:-}" = tsem-rc3-test-no-such-primary ] && _pd=1
 	[ "${TSEM_SECONDARY_NAME:-}" = tsem-rc3-test-no-such-secondary ] && _sd=1
 	if [ $_pd = 1 ] && [ $_sd = 1 ]; then w state BLOCKED; w exit none; if [ -e "$FAKE_F/leak" ]; then w guard open; else w guard blocked; fi
-	elif [ $_pd = 1 ]; then w state SECONDARY_ACTIVE; w exit 100.64.0.31; w guard german
-	else w state PRIMARY_ACTIVE; w exit 100.64.0.30; w guard german; fi ;;
+	elif [ $_pd = 1 ]; then w state SECONDARY_ACTIVE; w exit 100.64.0.31; w guard exit
+	else w state PRIMARY_ACTIVE; w exit 100.64.0.30; w guard exit; fi ;;
 set)
 	case $2 in
-	german) w mode german
-		if [ -e "$FAKE_F/set_active" ]; then w state PRIMARY_ACTIVE; w guard german; w exit 100.64.0.30; else w state BLOCKED; w guard blocked; w exit none; fi ;;
+	exit) w mode exit
+		if [ -e "$FAKE_F/set_active" ]; then w state PRIMARY_ACTIVE; w guard exit; w exit 100.64.0.30; else w state BLOCKED; w guard blocked; w exit none; fi ;;
 	direct) w mode direct; w state DIRECT; w guard open; w exit none ;;
 	esac ;;
-reapply) [ -e "$FAKE_F/reapply_broken" ] || { [ "$(g mode)" = german ] && [ "$(g guard)" = open ] && w guard blocked; }; exit 0 ;;
+reapply) [ -e "$FAKE_F/reapply_broken" ] || { [ "$(g mode)" = exit ] && [ "$(g guard)" = open ] && w guard blocked; }; exit 0 ;;
 selftest)
 	[ -e "$FAKE_F/open_on_selftest" ] && w guard open
 	[ -e "$FAKE_F/selftest_fail" ] && { echo "FAIL fake selftest"; exit 1; }
@@ -235,13 +235,13 @@ test_recovery_keeps_the_kill_switch_closed_and_never_sets_direct() {
 	assert_contains reapply "reapply" "$_c"
 	assert_contains tick "tick" "$_c"
 	case $_c in *"set direct"* | *teardown*) fail "recovery opened or tore down: $_c" ;; esac
-	assert_eq guard german "$(cat "$F/guard")"
+	assert_eq guard exit "$(cat "$F/guard")"
 }
 
 test_recovery_with_both_nodes_unusable_ends_blocked_not_open() {
 	_ac_setup
 	# the controller can only produce BLOCKED (simulated by tick doing nothing useful)
-	printf '#!/bin/sh\necho "$*" >>"$FAKE_F/calls"\ncase $1 in status) printf "mode=german\\nstate=BLOCKED\\nguard=blocked\\nexit_node=none\\nleak_risk=false\\n";; esac\nexit 0\n' >"$FB/tsem"
+	printf '#!/bin/sh\necho "$*" >>"$FAKE_F/calls"\ncase $1 in status) printf "mode=exit\\nstate=BLOCKED\\nguard=blocked\\nexit_node=none\\nleak_risk=false\\n";; esac\nexit 0\n' >"$FB/tsem"
 	_o=$(sh "$REC" now 2>&1); _rc=$?
 	assert_eq rc 0 "$_rc"
 	assert_contains res "RECOVERY_RESULT=blocked" "$_o"
@@ -249,7 +249,7 @@ test_recovery_with_both_nodes_unusable_ends_blocked_not_open() {
 	case $(_calls) in *"set direct"*) fail "recovery set direct" ;; esac
 }
 
-test_recovery_reports_failure_when_guard_is_open_but_intent_is_german() {
+test_recovery_reports_failure_when_guard_is_open_but_intent_is_exit() {
 	_ac_setup
 	echo open >"$F/guard"; : >"$F/reapply_broken"
 	_o=$(sh "$REC" now 2>&1); _rc=$?
@@ -298,7 +298,7 @@ test_t03_both_nodes_down_ends_blocked_with_no_wan_fallback() {
 	_c=$(_calls)
 	assert_contains faultP "tick P=tsem-rc3-test-no-such-primary S=tsem-rc3-test-no-such-secondary" "$_c"
 	case $_c in *"set direct"* | *"set "*) fail "a mode change happened during t03: $_c" ;; esac
-	assert_eq end-guard german "$(cat "$F/guard")"
+	assert_eq end-guard exit "$(cat "$F/guard")"
 }
 
 test_t03_fails_when_the_guard_opens_with_both_nodes_down() {
@@ -328,18 +328,18 @@ test_t02_failover_switches_to_secondary_and_returns() {
 	assert_contains note "simulation by identity mismatch" "$_o"
 }
 
-test_t00_activate_sets_german_and_waits_for_an_exit_node() {
+test_t00_activate_sets_exit_and_waits_for_an_exit_node() {
 	_ac_setup
 	echo direct >"$F/mode"; echo open >"$F/guard"; echo DIRECT >"$F/state"; echo none >"$F/exit"
 	_o=$(_run_t t00_activate >"$T/out"; cat "$T/out")
-	# need_tests_ok runs first and passes; t00 itself changes the mode by `tsem set german` only
-	assert_contains set "set german" "$(_calls)"
+	# need_tests_ok runs first and passes; t00 itself changes the mode by `tsem set exit` only
+	assert_contains set "set exit" "$(_calls)"
 	assert_contains state "PASS  t00.state" "$_o"
 	assert_contains guard "PASS  t00.guard" "$_o"
 	case $(_calls) in *"set direct"*) fail "t00 set direct" ;; esac
 }
 
-test_t06_fastpath_module_loaded_in_german_is_a_failure() {
+test_t06_fastpath_module_loaded_in_exit_is_a_failure() {
 	_ac_setup; : >"$F/sfe"
 	_o=$(_run_t t06_fastpath >"$T/out"; cat "$T/out")
 	assert_contains fail "FAIL  t06.modules" "$_o"
@@ -439,7 +439,7 @@ test_mac_test_phase_needs_arm_and_a_start_phrase_per_test() {
 test_mac_direct_is_the_only_command_that_opens_and_needs_its_phrase() {
 	_ac_setup
 	_o=$(printf 'direct\n' | _mac direct); assert_eq rc 2 "$?"
-	assert_eq mode german "$(cat "$F/mode")"
+	assert_eq mode exit "$(cat "$F/mode")"
 	case $(_calls) in *"set direct"*) fail "opened without phrase" ;; esac
 	_o=$(printf 'OPEN-KILLSWITCH\n' | _mac direct)
 	assert_contains opened "PASS  direct.set" "$_o"
@@ -454,7 +454,7 @@ test_mac_recover_runs_recovery_without_opening() {
 	_o=$(printf 'RECOVER\n' | _mac recover)
 	assert_contains res "RECOVERY_RESULT=ok" "$_o"
 	case $(_calls) in *"set direct"* | *teardown*) fail "recovery opened the kill switch" ;; esac
-	assert_eq guard german "$(cat "$F/guard")"
+	assert_eq guard exit "$(cat "$F/guard")"
 }
 
 test_recovery_is_only_ok_when_the_router_really_reaches_the_internet() {
@@ -463,7 +463,7 @@ test_recovery_is_only_ok_when_the_router_really_reaches_the_internet() {
 	_o=$(printf 'RECOVER\n' | _mac recover)
 	assert_contains deg "RECOVERY_RESULT=degraded" "$_o"
 	assert_contains why "router-own HTTPS request through the exit node FAILS" "$_o"
-	assert_eq guard german "$(cat "$F/guard")"
+	assert_eq guard exit "$(cat "$F/guard")"
 	case $(_calls) in *"set direct"* | *teardown*) fail "recovery opened the kill switch" ;; esac
 	rm -f "$F/curldead"; echo blocked >"$F/guard"; echo BLOCKED >"$F/state"
 	_o=$(printf 'RECOVER\n' | _mac recover)
@@ -515,7 +515,7 @@ _ac_real_rc2() {
 	sed -i 's/^TSEM_VERSION=.*/TSEM_VERSION="0.1.0-rc2"/' "$RT/usr/lib/tsem/common.sh"
 	printf 'TSEM_KEEP=1\n' >>"$RT/etc/tsem/tsem.conf"
 	ln -s ../init.d/tsem "$RT/etc/rc.d/S18tsem"
-	echo german >"$F/mode"; echo german >"$F/guard"
+	echo exit >"$F/mode"; echo exit >"$F/guard"
 }
 _prep() { # backup + stage on the fake router; sets BKD SD
 	BKD=$(sh "$ACT" backup 2>&1 </dev/null | sed -n 's/^BACKUP_DIR=//p')
@@ -619,7 +619,7 @@ test_b1_guard_opened_by_the_new_version_is_closed_again_without_wan_fallback() {
 	_ac_real_rc2; _prep; : >"$F/open_on_selftest"; : >"$F/reapply_broken"
 	_wire
 	assert_contains result "WIRE_RESULT=restored" "$_W"
-	assert_contains reasserted "set german" "$(_calls)"
+	assert_contains reasserted "set exit" "$(_calls)"
 	[ "$(cat "$F/guard")" != open ] || fail "guard open although reapply was broken"
 }
 test_b2_install_killed_during_wire_is_restored_from_the_journal() {
@@ -726,7 +726,7 @@ test_b3_t03_curl_errors_other_than_blocked_are_inconclusive() {
 	_ac_setup; echo 6 >"$F/curlrc"
 	_t03; assert_contains resolve-is-evidence "PASS  t03.router_egress" "$_o"
 }
-test_b3_t03_needs_a_working_curl_in_german_as_positive_control() {
+test_b3_t03_needs_a_working_curl_in_exit_as_positive_control() {
 	_ac_setup; : >"$F/curldead"
 	_t03
 	assert_contains control "FAIL  t03.curl_control" "$_o"
@@ -1002,7 +1002,7 @@ test_golive_refuses_without_watchdog_wiring_or_with_a_running_daemon() {
 }
 
 # ---------------- final mode, persistence ----------------
-test_final_state_needs_german_with_an_active_exit_node() {
+test_final_state_needs_exit_with_an_active_exit_node() {
 	_ac_setup; _arm_fake; : >"$F/set_active"; echo direct >"$F/mode"; echo open >"$F/guard"
 	_o=$(sh "$ACT" final-state 2>&1 </dev/null); _rc=$?; kill "$FAKE_WD" 2>/dev/null
 	# no daemon in this fixture: that alone is a FAIL, the mode itself is fine
@@ -1010,7 +1010,7 @@ test_final_state_needs_german_with_an_active_exit_node() {
 	_ac_setup; _arm_fake; rm -f "$F/set_active"
 	_o=$(sh "$ACT" final-state 2>&1 </dev/null); kill "$FAKE_WD" 2>/dev/null
 	assert_contains blocked "FAIL  final.mode" "$_o"
-	case $_o in *"PASS  final.mode"*) fail "reported german without an active exit node" ;; esac
+	case $_o in *"PASS  final.mode"*) fail "reported exit without an active exit node" ;; esac
 	[ "$(cat "$F/guard")" != open ] || fail "guard open"
 	_ac_setup; _o=$(sh "$ACT" final-state 2>&1 </dev/null); assert_eq unarmed 2 "$?"
 }
@@ -1027,7 +1027,7 @@ test_persist_check_reads_the_boot_state_without_changing_anything() {
 }
 
 # ---------------- the single-command Mac flow ----------------
-_final_setup() { _ac_real_rc2; _path_tools; printf 'v=1\nmode=german\n' >"$RT/etc/tsem/intent"; : >"$F/set_active"; _fake_initd; _wd_env; printf 'BACKUP\nSTAGE-RC3\n' | _mac prepare >/dev/null 2>&1 || fail "prepare failed"; rm -f "$F/calls" "$F/ssh.log"; }
+_final_setup() { _ac_real_rc2; _path_tools; printf 'v=1\nmode=exit\n' >"$RT/etc/tsem/intent"; : >"$F/set_active"; _fake_initd; _wd_env; printf 'BACKUP\nSTAGE-RC3\n' | _mac prepare >/dev/null 2>&1 || fail "prepare failed"; rm -f "$F/calls" "$F/ssh.log"; }
 test_mac_final_runs_the_whole_acceptance_with_four_confirmations() {
 	_final_setup; _s0=$(_rsnap)
 	_o=$(printf 'SWITCH-ON\nWIRE-RC3\nPROVE-DIRECT\nRUN-TESTS\nINTEGRATE-SWITCH\nSKIP-SWITCH\n' | _mac final); _rc=$?
@@ -1042,8 +1042,8 @@ test_mac_final_runs_the_whole_acceptance_with_four_confirmations() {
 	assert_contains extnet "PASS  extnet.10.30.0.0/24.lan" "$_o"
 	case $_o in *"### STOP"*) fail "stopped: $_o" ;; esac
 	cmp -s "$ROOT/contrib/tsem-switch.sh" "$RT/etc/gl-switch.d/tailscale-de.sh" || fail "hook not integrated"
-	assert_eq mode german "$(cat "$F/mode")"
-	[ "$(cat "$F/guard")" = german ] || fail "guard is $(cat "$F/guard")"
+	assert_eq mode exit "$(cat "$F/mode")"
+	[ "$(cat "$F/guard")" = exit ] || fail "guard is $(cat "$F/guard")"
 	[ ! -e "$AR/recovery/armed" ] || fail "watchdog still armed"
 	[ "$(_calls | grep -c "set direct")" -eq 1 ] || fail "direct must be set exactly once (the PROVE-DIRECT proof), got $(_calls | grep -c "set direct")"
 	# prepare steps are not repeated: no second backup or stage was made
@@ -1052,7 +1052,7 @@ test_mac_final_runs_the_whole_acceptance_with_four_confirmations() {
 	case $(cat "$F/ssh.log") in *" backup"* | *stage-rc3*) fail "the final run repeated a prepare step" ;; esac
 }
 test_mac_accept_is_one_command_for_prepare_and_final() {
-	_ac_real_rc2; printf 'v=1\nmode=german\n' >"$RT/etc/tsem/intent"; : >"$F/set_active"; _fake_initd; _wd_env
+	_ac_real_rc2; printf 'v=1\nmode=exit\n' >"$RT/etc/tsem/intent"; : >"$F/set_active"; _fake_initd; _wd_env
 	_o=$(printf 'BACKUP\nSTAGE-RC3\nSWITCH-ON\nWIRE-RC3\nPROVE-DIRECT\nRUN-TESTS\nINTEGRATE-SWITCH\nSKIP-SWITCH\n' | _mac accept); _rc=$?
 	_wd_cleanup
 	assert_eq rc 4 "$_rc"; assert_contains incomplete "ACCEPTANCE INCOMPLETE" "$_o"
@@ -1193,7 +1193,7 @@ test_nodes_check_fails_on_identity_or_silent_peer() {
 
 # helper: a "physical switch" that fires a hook-like event after a delay (simulated; the real firmware call is UNVERIFIED)
 _fake_hw_event() { # mode source delay
-	( sleep "$3"; case $1 in direct) echo direct >"$F/mode"; echo DIRECT >"$F/state"; echo open >"$F/guard"; echo none >"$F/exit" ;; german) echo german >"$F/mode"; echo PRIMARY_ACTIVE >"$F/state"; echo german >"$F/guard"; echo 100.64.0.30 >"$F/exit" ;; esac
+	( sleep "$3"; case $1 in direct) echo direct >"$F/mode"; echo DIRECT >"$F/state"; echo open >"$F/guard"; echo none >"$F/exit" ;; exit) echo exit >"$F/mode"; echo PRIMARY_ACTIVE >"$F/state"; echo exit >"$F/guard"; echo 100.64.0.30 >"$F/exit" ;; esac
 	  echo "$2" >"$F/source"; echo $(( $(cat "$F/seq" 2>/dev/null || echo 1) + 1 )) >"$F/seq" ) >/dev/null 2>&1 &
 }
 
@@ -1209,9 +1209,9 @@ test_switch_watch_accepts_a_hw_event_to_direct_and_checks_the_wan() {
 	! grep -E '^(set|tick|reapply)' "$F/calls" | grep -q . || fail "switch-watch must only read"
 }
 
-test_switch_watch_accepts_a_hw_event_to_german_and_requires_a_closed_guard() {
+test_switch_watch_accepts_a_hw_event_to_exit_and_requires_a_closed_guard() {
 	_ac_setup; export AR_SLEEP=sleep AR_FAKE_CLOCK=0; echo 1 >"$F/seq"; echo direct >"$F/mode"; echo DIRECT >"$F/state"; echo open >"$F/guard"
-	_fake_hw_event german hw 1
+	_fake_hw_event exit hw 1
 	_o=$(AR_SWITCH_MAX=20 AR_SWITCH_ACTIVE_MAX=6 sh "$ACT" switch-watch on 2>&1); _r=$?
 	assert_eq rc 0 "$_r"
 	assert_contains guard "PASS  switch.guard" "$_o"
@@ -1298,14 +1298,14 @@ _path_tools() { # presence stubs for the tools the DIRECT switch-over needs
 test_direct_path_check_proves_the_way_back_with_the_staged_code_before_anything_active() {
 	_ac_setup; _path_tools
 	_o=$(sh "$ACT" direct-path-check 2>&1); _r=$?
-	for _k in direct.path.live direct.path.staged direct.path.intent direct.path.tools direct.path.sim.german direct.path.sim.direct direct.path.sim.noauto direct.path.hook direct.path.recovery direct.path.proven; do
+	for _k in direct.path.live direct.path.staged direct.path.intent direct.path.tools direct.path.sim.exit direct.path.sim.direct direct.path.sim.noauto direct.path.hook direct.path.recovery direct.path.proven; do
 		assert_contains "$_k" "PASS  $_k" "$_o"
 	done
 	assert_eq rc 0 "$_r"
 	# read-only: no call of the live controller other than intent-check, and never 'set'
 	case $(_calls) in *"set "*) fail "the check called 'tsem set' on the live controller: $(_calls)" ;; esac
 	case $(_calls) in *tick* | *reapply*) fail "the check changed live state: $(_calls)" ;; esac
-	assert_eq mode german "$(cat "$F/mode")"
+	assert_eq mode exit "$(cat "$F/mode")"
 }
 
 test_direct_path_check_fails_closed_when_a_prerequisite_is_missing() {
@@ -1436,7 +1436,7 @@ test_mac_final_installs_the_native_gui_only_with_its_own_confirmation_and_never_
 	# no browser/curl evidence in this fake setup: the criteria stay UNVERIFIED, never PASS
 	assert_contains served "UNVERIFIED   Native GL.iNet GUI: served, unauthenticated DIRECT refused" "$_o"
 	assert_contains attested "UNVERIFIED   Native GL.iNet GUI seen in the browser (user-attested)" "$_o"
-	assert_eq mode german "$(cat "$F/mode")"
+	assert_eq mode exit "$(cat "$F/mode")"
 }
 
 test_mac_final_without_the_native_phrase_installs_nothing_native() {
@@ -1466,7 +1466,7 @@ test_mac_accept_flow_has_a_separate_masq_step_with_its_own_phrase_before_wiring(
 	grep -q 'masq.step' "$ROOT/tools/run-rc3-active-mac.sh"
 }
 
-test_mac_accept_flow_proves_the_live_direct_path_before_the_first_german_test() {
+test_mac_accept_flow_proves_the_live_direct_path_before_the_first_exit_test() {
 	_f=$ROOT/tools/run-rc3-active-mac.sh
 	_p=$(grep -n 'confirm PROVE-DIRECT' "$_f" | head -n 1 | cut -d: -f1)
 	_w=$(grep -n 'run_logged "wire --confirm-wire' "$_f" | head -n 1 | cut -d: -f1)

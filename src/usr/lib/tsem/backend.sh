@@ -1,8 +1,8 @@
 # shellcheck shell=sh
 # Backend dispatcher. A backend implements:
-#   be_guard_set open|german|blocked   apply kill-switch state, idempotent, verified (rc 0 only if the
+#   be_guard_set open|exit|blocked   apply kill-switch state, idempotent, verified (rc 0 only if the
 #                                      kernel state matches afterwards)
-#   be_guard_get                       open|german|blocked|inconsistent|none  (reads the real state)
+#   be_guard_get                       open|exit|blocked|inconsistent|none  (reads the real state)
 #   be_guard_remove                    remove every tsem rule (uninstall)
 #   be_exit_set <ip>|none              select/clear the Tailscale exit node (never touches
 #                                      --advertise-exit-node)

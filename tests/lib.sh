@@ -47,7 +47,7 @@ tk() {
 		_tn=$((_tn - 1))
 	done
 }
-go_german() { tsem set german --no-wait >/dev/null 2>&1; tk "${1:-8}"; }
+go_exit() { tsem set exit --no-wait >/dev/null 2>&1; tk "${1:-8}"; }
 
 mdown() { mkdir -p "$TSEM_MOCK_DIR/down"; : >"$TSEM_MOCK_DIR/down/$1"; }
 mup() { rm -f "$TSEM_MOCK_DIR/down/$1"; }

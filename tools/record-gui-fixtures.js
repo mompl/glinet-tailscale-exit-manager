@@ -65,7 +65,7 @@ function snap(name, eg) {
 const out = { about: 'Recorded from the real tsem controller on its mock backend with neutral node names. Public addresses are documentation addresses.', states: [] };
 ctl('set', 'direct', '--no-wait'); tick(3);
 out.states.push(snap('direct', EG.direct));
-ctl('set', 'german', '--no-wait');
+ctl('set', 'exit', '--no-wait');
 // the real controller starts BLOCKED and moves to CONNECTING_PRIMARY while it verifies the exit node: record that moment
 for (let i = 0; i < 20; i++) { tick(1); if (/^CONNECTING/.test(call('status').status.state)) break; }
 out.states.push(snap('connecting', null));
@@ -90,6 +90,6 @@ out.states.push(snap('direct_list', EG.direct));
 ctl('set', 'blocked', '--no-wait'); tick(4);
 out.states.push(snap('blocked_all', null));
 // the answers to the buttons, in the shape the real plugin gives them
-out.actions = { set_mode_german: call('set_mode', { mode: 'german' }), set_mode_direct: call('set_mode', { mode: 'direct' }), set_mode_split: call('set_mode', { mode: 'split' }), set_mode_blocked: call('set_mode', { mode: 'blocked' }) };
+out.actions = { set_mode_exit: call('set_mode', { mode: 'exit' }), set_mode_direct: call('set_mode', { mode: 'direct' }), set_mode_split: call('set_mode', { mode: 'split' }), set_mode_blocked: call('set_mode', { mode: 'blocked' }) };
 process.stdout.write(JSON.stringify(out, null, 1) + '\n');
 fs.rmSync(T, { recursive: true, force: true });

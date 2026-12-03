@@ -9,7 +9,7 @@
 #   --secondary NAME|IP     exit node used when the primary fails (optional)
 #   --fallback NAME|IP      further exit node, tried in the order given after the secondary (repeatable, up to 6)
 #   --allow-subnets "A B"   IPv4 subnets behind your nodes that stay reachable while protected (optional)
-#   --exit                  after the setup, switch to the exit-node mode (automatically back to DIRECT if it does not come up); --german is an alias
+#   --exit                  after the setup, switch to the exit-node mode (automatically back to DIRECT if it does not come up); --german is an alias (1.3.x name)
 #   --mode-label NAME       the name shown in the GUI, Home Assistant and messages for that mode (default: EXIT), e.g. "Germany" or "Office VPN"
 #   --no-activate           install and test only; do not start the service
 #   --no-native-gui         do not add the GL.iNet UI entry (APPLICATIONS)       --no-hw-switch   do not install the switch hook
@@ -77,7 +77,7 @@ case $SUBNETS in *[!0-9./\ ]*) echo "--allow-subnets: only IPv4 subnets like '10
 case $ADMIN in *[!0-9./\ ]*) echo "--admin-subnet: only IPv4 networks like 10.50.0.0/24" >&2; exit 2 ;; esac
 if [ "$NPUB" -eq 1 ] && [ -n "$NSRV" ]; then echo "--notify-public and --notify-server exclude each other" >&2; exit 2; fi
 if [ -n "$NSRV$NTOP$NTKF$NFSRV$NFTKF" ] && [ "$NPUB" -eq 0 ] && { [ -z "$NSRV" ] || [ -z "$NTOP" ]; }; then echo "--notify-server and --notify-topic belong together" >&2; exit 2; fi
-[ "$GERMAN" -eq 0 ] || [ "$ACTIVATE" -eq 1 ] || { echo "--german needs the activation (do not combine with --no-activate)" >&2; exit 2; }
+[ "$GERMAN" -eq 0 ] || [ "$ACTIVATE" -eq 1 ] || { echo "--exit needs the activation (do not combine with --no-activate)" >&2; exit 2; }
 
 R=${ROOT%/}
 p() { printf '%s%s' "$R" "$1"; }
@@ -378,7 +378,7 @@ if [ "$HAVE_SUBNETS" -eq 1 ]; then
 		cp "$_t" "$CONF" && ok "subnets that stay reachable while protected: ${SUBNETS:-none}" || fail "could not write the subnets"
 fi
 
-# the display name of the exit-node mode (GUI, Home Assistant, messages); the internal mode id stays "german"
+# the display name of the exit-node mode (GUI, Home Assistant, messages)
 conf_put() { # KEY VALUE (quoted)
 	_t=$WORK/conf.put
 	{ [ -f "$CONF" ] && cat "$CONF"; true; } | awk -v k="$1" -v v="$2" 'BEGIN{d=0} index($0,k "=")==1 && !d {print k "=\"" v "\""; d=1; next} {print} END{if(!d) print k "=\"" v "\""}' >"$_t" && cp "$_t" "$CONF"
@@ -451,13 +451,13 @@ if [ "$ACTIVATE" -eq 0 ]; then
 else
 	"$INITD" enable >>"$LOG" 2>&1 || true
 	# adopting an exit node in use: the intent is the exit-node mode BEFORE the service starts, so DIRECT never happens
-	if [ "$ADOPT" = 1 ]; then "$TSEM" set german --no-wait >>"$LOG" 2>&1 || true; fi
+	if [ "$ADOPT" = 1 ]; then "$TSEM" set exit --no-wait >>"$LOG" 2>&1 || true; fi
 	# a running service keeps the OLD code in memory: after an update it must be restarted (stopping does not open the kill switch)
 	_cmd=start
 	# an update of a router that is protected right now keeps its mode: DIRECT is never passed through (kill switch stays on)
 	KEEP=''
 	if [ "$ADOPT" != 1 ] && "$INITD" running >/dev/null 2>&1; then
-		case $(st mode) in german) KEEP=german ;; blocked) KEEP=blocked ;; esac
+		case $(st mode) in exit) KEEP=exit ;; blocked) KEEP=blocked ;; esac
 	fi
 	if "$INITD" running >/dev/null 2>&1; then _cmd=restart; info "tsem was already running: restarting it so that the new version is used"; fi
 	if "$INITD" "$_cmd" >>"$LOG" 2>&1; then STARTED=1; else fail "the service did not start"; fi
@@ -504,11 +504,11 @@ fi
 step "Exit-node mode"
 if [ "$FAILED" -ne 0 ]; then say "      skipped (an earlier step failed)"
 elif [ "$GERMAN" -eq 0 ]; then
-	if [ "$ACTIVATE" -eq 1 ]; then ok "not requested: switch it on in the GUI or with 'tsem set german' when you are ready"; else say "      skipped"; fi
+	if [ "$ACTIVATE" -eq 1 ]; then ok "not requested: switch it on in the GUI or with 'tsem set exit' when you are ready"; else say "      skipped"; fi
 elif [ -z "$(conf_get TSEM_PRIMARY)" ]; then
 	fail "the exit-node mode needs an exit node (use --primary)"
 else
-	"$TSEM" set german --no-wait >>"$LOG" 2>&1 || true
+	"$TSEM" set exit --no-wait >>"$LOG" 2>&1 || true
 	_i=0
 	while [ "$_i" -lt "${SETUP_GERMAN_WAIT:-90}" ]; do
 		case $(st state) in PRIMARY_ACTIVE | SECONDARY_ACTIVE) break ;; esac

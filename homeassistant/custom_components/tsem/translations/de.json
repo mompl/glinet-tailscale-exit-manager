@@ -11,5 +11,6 @@
     "error": { "cannot_connect": "Router oder TSEM-API nicht erreichbar.", "invalid_auth": "Anmeldung fehlgeschlagen.", "unknown": "Unerwarteter Fehler." },
     "abort": { "already_configured": "Dieser Router ist bereits eingerichtet.", "reauth_successful": "Erneute Anmeldung erfolgreich." }
   },
-  "options": { "step": { "init": { "data": { "scan_interval": "Aktualisierungsintervall (Sekunden)" } } } }
+  "options": { "step": { "init": { "data": { "scan_interval": "Aktualisierungsintervall (Sekunden)" } } } },
+  "entity": { "select": { "mode": { "name": "Modus", "state": { "exit": "Exit-Node", "split": "Split", "direct": "Direkt", "blocked": "Blockiert" } } } }
 }

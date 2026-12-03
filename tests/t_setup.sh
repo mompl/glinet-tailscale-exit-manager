@@ -107,9 +107,9 @@ test_setup_undoes_the_installation_when_the_selftest_fails() {
 	[ -x "$RT/usr/sbin/tsem" ] || fail "--keep-on-failure must keep the installation"
 }
 
-test_setup_german_that_does_not_come_up_goes_back_to_direct() {
+test_setup_exit_that_does_not_come_up_goes_back_to_direct() {
 	_su_env
-	if _su --yes --primary node-a --german; then fail "GERMAN that does not come up must fail the setup"; fi
+	if _su --yes --primary node-a --exit; then fail "GERMAN that does not come up must fail the setup"; fi
 	assert_contains why "going back to DIRECT" "$(cat "$T/setup.out")"
 	assert_eq direct direct "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
 }
@@ -124,7 +124,7 @@ test_setup_no_activate_installs_and_tests_but_does_not_start() {
 test_setup_refuses_bad_options() {
 	_su_env
 	assert_rc subnets 2 "$SH" "$ROOT/setup.sh" --root "$RT" --yes --allow-subnets 'x;rm'
-	assert_rc german-without-activation 2 "$SH" "$ROOT/setup.sh" --root "$RT" --yes --german --no-activate
+	assert_rc exit-without-activation 2 "$SH" "$ROOT/setup.sh" --root "$RT" --yes --exit --no-activate
 	assert_rc unknown 2 "$SH" "$ROOT/setup.sh" --nonsense
 }
 
@@ -139,7 +139,7 @@ test_setup_names_the_exit_node_mode_and_the_controller_reports_the_name() {
 
 test_exit_is_an_alias_for_the_exit_node_mode_and_the_default_name_is_neutral() {
 	"$SH" "$ROOT/src/usr/sbin/tsem" set exit --no-wait >/dev/null 2>&1 || fail "tsem set exit failed"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 	assert_eq default-label EXIT "$(st mode_label)"
 }
 
@@ -272,7 +272,7 @@ test_setup_adopts_the_exit_node_goes_straight_to_the_exit_mode_and_hands_over_th
 	_su_adopt
 	_su --yes --adopt-exit-node || fail "setup failed: $(cat "$T/setup.out")"
 	assert_contains primary "TSEM_PRIMARY=100.64.0.10" "$(cat "$RT/etc/tsem/tsem.conf")"
-	assert_eq mode german "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
+	assert_eq mode exit "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
 	case $("$TSEM_BIN" status | sed -n 's/^state=//p') in PRIMARY_ACTIVE | SECONDARY_ACTIVE) ;; *) fail "not active: $(cat "$T/setup.out")" ;; esac
 	assert_contains skipped "DIRECT is skipped" "$(cat "$T/setup.out")"
 	case $(cat "$T/setup.out") in *"still reaches the Internet"*) fail "DIRECT must never happen when adopting" ;; esac
@@ -332,11 +332,11 @@ test_setup_refreshes_a_saved_node_name_to_the_one_tailscale_shows() {
 test_setup_update_of_a_protected_router_keeps_the_exit_mode_and_never_passes_through_direct() {
 	_su_adopt
 	_su --yes --adopt-exit-node || fail "first setup failed: $(cat "$T/setup.out")"
-	assert_eq mode german "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
+	assert_eq mode exit "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
 	: >"$T/service-running"
 	: >"$T/initd.calls"
 	_su --yes --primary node-a || fail "update failed: $(cat "$T/setup.out")"
-	assert_eq "still the exit mode" german "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
+	assert_eq "still the exit mode" exit "$("$TSEM_BIN" status | sed -n 's/^mode=//p')"
 	assert_contains kept "stayed protected" "$(cat "$T/setup.out")"
 	case $(cat "$T/setup.out") in *"running in DIRECT mode"*) fail "an update must not switch a protected router to DIRECT" ;; esac
 	assert_contains restarted "restart" "$(cat "$T/initd.calls")"

@@ -21,17 +21,17 @@ test_serve_on_from_direct_offers_the_exit_node() {
 }
 
 test_serve_on_leaves_the_exit_mode_and_off_restores_it_without_opening_the_guard() {
-	go_german
+	go_exit
 	tsem serve on >/dev/null 2>&1 || fail "serve on failed"
 	assert_eq mode direct "$(st mode)"
-	assert_contains prev '"previous_mode":"german"' "$(tsem serve status --json)"
+	assert_contains prev '"previous_mode":"exit"' "$(tsem serve status --json)"
 	_e=$(wc -l <"$TSEM_MOCK_DIR/events" | tr -d ' ')
 	tsem serve off >/dev/null 2>&1 || fail "serve off failed"
 	assert_eq off off "$(tsem serve status | sed -n 's/^serve=//p')"
 	[ ! -e "$TSEM_MOCK_DIR/serve" ] || fail "the offer must be gone"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 	tk 6
-	case $(guard) in german | blocked) ;; *) fail "the guard must be closed after the exit mode came back, it is '$(guard)'" ;; esac
+	case $(guard) in exit | blocked) ;; *) fail "the guard must be closed after the exit mode came back, it is '$(guard)'" ;; esac
 	assert_never_open_after "$_e"
 }
 
@@ -56,15 +56,15 @@ test_the_exit_mode_is_refused_while_serving() {
 }
 
 test_a_refusal_by_tailscale_rolls_everything_back() {
-	go_german
+	go_exit
 	: >"$TSEM_MOCK_DIR/fail_serve"
 	if _o=$(tsem serve on 2>&1); then fail "must fail: $_o"; fi
 	_sv_on && fail "must not claim to serve"
 	[ ! -e "$TSEM_MOCK_DIR/serve" ] || fail "nothing may be offered"
 	rm -f "$TSEM_MOCK_DIR/fail_serve"
 	tk 6
-	assert_eq mode german "$(st mode)"
-	case $(guard) in german | blocked) ;; *) fail "the guard must be closed again, it is '$(guard)'" ;; esac
+	assert_eq mode exit "$(st mode)"
+	case $(guard) in exit | blocked) ;; *) fail "the guard must be closed again, it is '$(guard)'" ;; esac
 }
 
 test_if_the_offer_cannot_be_removed_the_router_keeps_saying_it_serves() {
@@ -80,13 +80,13 @@ test_if_the_offer_cannot_be_removed_the_router_keeps_saying_it_serves() {
 }
 
 test_serve_off_while_not_serving_is_harmless() {
-	go_german
+	go_exit
 	tsem serve off >/dev/null 2>&1 || fail "must be a no-op"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 }
 
 test_serve_off_keeps_a_mode_the_user_chose_meanwhile() {
-	go_german
+	go_exit
 	tsem serve on >/dev/null 2>&1 || fail "serve on failed"
 	tsem set blocked --no-wait >/dev/null 2>&1; tk 2
 	tsem serve off >/dev/null 2>&1 || fail "serve off failed"

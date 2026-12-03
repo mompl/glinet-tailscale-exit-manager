@@ -158,7 +158,7 @@ check_intent() {
 	case $_rc in
 	0) pass intent "valid: $(printf '%s' "$_o" | sed -n 's/^mode=/mode=/p' | head -n 1)" ;;
 	1) warn intent "missing: tsem will treat it as BLOCKED; the installer writes an initial intent" ;;
-	*) warn intent "INVALID: $(printf '%s' "$_o" | head -n 1) ; effective state BLOCKED (never DIRECT). Installer keeps it and saves a copy; decide with 'tsem set german|direct'" ;;
+	*) warn intent "INVALID: $(printf '%s' "$_o" | head -n 1) ; effective state BLOCKED (never DIRECT). Installer keeps it and saves a copy; decide with 'tsem set exit|direct'" ;;
 	esac
 	if [ -e "$R/etc/tsem/intent" ]; then
 		info intent.file "$(ls -la "$R/etc/tsem/intent" | oneline) first lines: $(head -n 8 "$R/etc/tsem/intent" 2>/dev/null | tr '\n' '|')"

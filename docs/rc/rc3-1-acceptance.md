@@ -5,7 +5,7 @@ Simulated tests (fake `tailscale`/`curl`/`ip`, mock backend) prove the logic; th
 
 ## What the first hardware run showed
 
-- Egress through both exit nodes works (plain `tailscale set --exit-node`, and under the german guard).
+- Egress through both exit nodes works (plain `tailscale set --exit-node`, and under the exit guard).
 - The primary (`exit-a`) is reachable only through DERP (~230 ms). A single 5 s `tailscale ping` and a single egress request were not tolerant enough; the reason a node was rejected was not logged.
 - In the failed run the controller reported SECONDARY_ACTIVE while LAN clients and a router-own request had no Internet. `ok` of a node that is *not selected* is only `tailscale ping` (reachability), never egress. The tool and the status output did not make that distinction visible.
 - The physical switch did nothing because the tsem switch hook is installed only by `go-live` (INTEGRATE-SWITCH), which never ran; the GL hook only calls tailscale.
@@ -39,7 +39,7 @@ Optional environment on the Mac: `AR_EXTNET_HOSTS="10.30.0.1 ..."` (host ping ch
 
 ## Expected behaviour
 
-Success: all criteria in the table are PASS; the router ends in mode german, guard german, an exit node active, the tsem hook and boot link installed, the recovery watchdog disarmed.
+Success: all criteria in the table are PASS; the router ends in mode exit, guard exit, an exit node active, the tsem hook and boot link installed, the recovery watchdog disarmed.
 Failure: the first FAIL stops the run; the diagnostic bundle is saved on the Mac, then the recovery runs (never opens the kill switch). No Internet for the LAN afterwards means the kill switch is closed; `ssh root 'tsem set direct'` is the user's explicit way out.
 
 ## Not verifiable without the real router (UNVERIFIED until the run says otherwise)

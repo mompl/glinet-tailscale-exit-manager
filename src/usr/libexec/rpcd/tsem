@@ -16,7 +16,7 @@
 #   ubus call tsem leaktest      read   leak test of the router's own traffic and rules (takes up to ~20 s)
 #   ubus call tsem events        read   recent tsem log lines
 #   ubus call tsem diag          read   `tsem diag` output
-#   ubus call tsem set_mode      write  {"mode":"german|direct|blocked","source":"gui|ha|api","confirm":true (direct only),"duration":"30m|1h|... (direct only: back after that time)"}
+#   ubus call tsem set_mode      write  {"mode":"exit|direct|blocked","source":"gui|ha|api","confirm":true (direct only),"duration":"30m|1h|... (direct only: back after that time)"}
 #   ubus call tsem set_failover  write  {"mode":"auto|off","source":...}
 #   ubus call tsem failover_now  write  manual failover to the other exit node
 #   ubus call tsem notify_get    read   message settings (server names and whether a token exists; never the topic or a token)
@@ -207,7 +207,8 @@ do_device_name() {
 
 do_set_mode() {
 	_m=$(arg mode)
-	case $_m in german | direct | blocked | split) ;; *) reply_err invalid_argument "mode must be german, direct, split or blocked" ;; esac
+	[ "$_m" != german ] || _m=exit   # 1.3.x name, still accepted
+	case $_m in exit | direct | blocked | split) ;; *) reply_err invalid_argument "mode must be exit, direct, split or blocked" ;; esac
 	src_arg
 	if [ "$_m" = direct ]; then
 		[ "$(arg confirm)" = 1 ] || [ "$(arg confirm)" = true ] ||
@@ -223,6 +224,7 @@ do_set_mode() {
 
 do_set_failover() {
 	_m=$(arg mode)
+	[ "$_m" != german ] || _m=exit   # 1.3.x name, still accepted
 	case $_m in auto | off) ;; *) reply_err invalid_argument "mode must be auto or off" ;; esac
 	src_arg
 	_o=$("$TSEM_BIN" failover "$_m" --source "$SRC" 2>&1)

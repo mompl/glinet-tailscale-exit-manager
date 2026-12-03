@@ -25,9 +25,9 @@ check(r.ok == false and r.code == "not_found", "a non-table argument must be ref
 r = bridge.call({ m = "status" })
 check(r.ok == true and type(r.status) == "table" and type(r.status.mode) == "string", "status must reach the controller API (ok=true, status.mode string)")
 
-r = bridge.call({ m = "set_mode", p = { mode = "german", evil = "1" } })
+r = bridge.call({ m = "set_mode", p = { mode = "exit", evil = "1" } })
 check(r.ok == false and r.code == "invalid_argument", "an unknown parameter must be refused")
-r = bridge.call({ m = "set_mode", p = { mode = "german", confirm = "yes" } })
+r = bridge.call({ m = "set_mode", p = { mode = "exit", confirm = "yes" } })
 check(r.ok == false and r.code == "invalid_argument", "a wrongly typed parameter must be refused")
 r = bridge.call({ m = "set_mode", p = { mode = "ger\nman" } })
 check(r.ok == false and r.code == "invalid_argument", "a control character in a string must be refused")

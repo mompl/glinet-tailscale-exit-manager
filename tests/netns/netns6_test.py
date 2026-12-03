@@ -131,10 +131,10 @@ def s6_baseline_direct_reaches_the_wan(e):
     check(e.c6("udp") == "WAN" and e.c6("tcp") == "WAN", "IPv6 control path to the WAN does not work: the test plane is broken")
 
 
-def s6_german_never_leaks_ipv6_to_the_wan(e):
+def s6_exit_never_leaks_ipv6_to_the_wan(e):
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check(e.c6("udp") == "WAN", "precondition: IPv6 reaches the WAN in direct")
-    e.go_german()
+    e.go_exit()
     check(e.c6("udp") != "WAN" and e.c6("tcp") != "WAN", "IPv6 leaked to the WAN in GERMAN")
     check(e.ip6tables("-S", "TSEM_FWD").count("REJECT") >= 1, "no IPv6 reject rule in GERMAN: " + e.ip6tables("-S", "TSEM_FWD"))
 
@@ -149,7 +149,7 @@ def s6_blocked_mode_never_leaks_ipv6(e):
 
 
 def s6_both_exit_nodes_down_never_leaks_ipv6(e):
-    e.go_german()
+    e.go_exit()
     e.flag("egress_down_all")
     e.flag("ping_all_down")
     e.tick(14)
@@ -161,7 +161,7 @@ def s6_router_own_ipv6_is_closed_in_blocked_and_open_in_direct(e):
     """F01 for IPv6: the router's own IPv6 traffic must not reach the WAN in BLOCKED (control: it does in DIRECT)."""
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check(e.R.call(udp6, INET6) == "WAN", "control: router-own IPv6 reaches the WAN in DIRECT")
-    e.go_german()
+    e.go_exit()
     e.flag("egress_down_all")
     e.flag("ping_all_down")
     e.tick(14)
@@ -172,7 +172,7 @@ def s6_router_own_ipv6_is_closed_in_blocked_and_open_in_direct(e):
 
 
 def s6_firewall_flush_alone_does_not_open_ipv6(e):
-    e.go_german()
+    e.go_exit()
     e.ip6tables("-F", "FORWARD")
     e.ip6tables("-P", "FORWARD", "ACCEPT")
     e.ip6tables("-F", "TSEM_FWD")
@@ -181,7 +181,7 @@ def s6_firewall_flush_alone_does_not_open_ipv6(e):
 
 
 def s6_reload_is_repaired_by_tick_for_ipv6(e):
-    e.go_german()
+    e.go_exit()
     e.ip6tables("-F", "TSEM_FWD")
     e.tick(3)
     check(e.c6("udp") != "WAN" and e.c6("tcp") != "WAN", "IPv6 leaked to the WAN after a reload that dropped TSEM_FWD")

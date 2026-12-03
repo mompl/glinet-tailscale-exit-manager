@@ -23,7 +23,7 @@ sh "$T/r/tools/run-rc3-active-mac.sh" --stage "$T/r" \
 | 3 | procd watchdog **proved by use** (see below), armed, then `install.sh --yes` from the stage (journaled, verified, auto-restore) | `WIRE-RC3` |
 | 4 | t00 .. t08 in one go, watchdog health checked after every test; the first FAIL stops the run and starts the recovery | `RUN-TESTS` |
 | 5 | `install.sh --yes --enable --replace-gl-hook` (journaled): boot link S18tsem, the GL switch hook becomes the tsem hook (old file kept, restored by rollback), service start; verified, auto-restore | `INTEGRATE-SWITCH` |
-| 6 | `tsem set german` and verification (mode, guard, active exit node, intent, daemon); persistence/boot check without a reboot; watchdog disarmed; report | nothing |
+| 6 | `tsem set exit` and verification (mode, guard, active exit node, intent, daemon); persistence/boot check without a reboot; watchdog disarmed; report | nothing |
 
 Any FAIL: the run stops, `recover` runs (never opens the kill switch), the state is shown, the watchdog is disarmed, and the options
 `repair` / `rollback` / `direct` are named. Declining a phrase changes nothing of that step.
@@ -85,9 +85,9 @@ After a declined phase nothing of that phase was done. `status` is read-only.
 | Does | removes test fault state, starts tailscaled if down, `tsem reapply` (guard from the intent), `tsem tick` until an exit node is active | `install.sh --rollback`, `tsem reapply` | `tsem set direct` |
 | Never does | `tsem set direct`, `teardown`, chain/rule/module changes, install or boot-link changes | opens the Internet | - |
 
-Result lines of recovery: `ok` (german, exit node active), `degraded` (german, no exit node yet), `blocked` (no node
+Result lines of recovery: `ok` (exit, exit node active), `degraded` (exit, no exit node yet), `blocked` (no node
 usable: **no Internet for the LAN by design**, management via LAN/tailnet still works), `direct` (the intent was
-direct, nothing changed), `failed` (guard open or inconsistent although the intent is german: nothing was opened or
+direct, nothing changed), `failed` (guard open or inconsistent although the intent is exit: nothing was opened or
 removed, see `tsem diag`). Manual call on the router at any time: `sh /tmp/tsem-rc3-active/recover.sh now`.
 With a dead router and a ssh session: the watchdog needs no Mac and no tsem service.
 
@@ -95,13 +95,13 @@ With a dead router and a ssh session: the watchdog needs no Mac and no tsem serv
 
 | Test | What it does | Disturbs LAN? |
 |---|---|---|
-| t00_activate | `tsem set german`, waits for an exit node, checks guard, leak_risk, selftest, never-open samples | switches clients to the exit node |
+| t00_activate | `tsem set exit`, waits for an exit node, checks guard, leak_risk, selftest, never-open samples | switches clients to the exit node |
 | t01_primary | primary in use, exit = configured primary, router egress IP, deny rule, TSEM chains | no |
 | t02_failover | primary -> secondary -> primary; primary only **simulated** down | brief exit switch |
 | t03_both_down | both nodes simulated down: state BLOCKED, guard blocked, no leak, router-own HTTPS fails, LAN route denied, deny rule present, Mac sees no Internet; then recovery to an exit node | **LAN has no Internet on purpose** |
 | t04_dns | router resolves, hard-coded resolver route goes through the tunnel or is denied | no |
 | t05_ipv6 | ip6tables chain, IPv6 deny rule, forwarded IPv6 tunnelled or denied (WARN if the router has no global IPv6) | no |
-| t06_fastpath | no SFE/fast-path module or FLOWOFFLOAD in german; unload path covered if it was loaded before (backup) | no |
+| t06_fastpath | no SFE/fast-path module or FLOWOFFLOAD in exit; unload path covered if it was loaded before (backup) | no |
 | t07_fwreload | `firewall reload` with a sampler: policy routing (layer 1) must hold, the include must restore layer 2 | connections may stall |
 | t08_tsrestart | `tailscale restart`: guard stays closed, exit node returns; SKIP when the ssh session itself runs over Tailscale | LAN has no Internet for some seconds |
 
@@ -113,7 +113,7 @@ leaves nothing to repair except the exit node choice, which recovery does.
 is a FAIL), `ip rule` deny entry, `ip route get` for forwarded LAN traffic is denied, the router's own HTTPS request
 fails, the Mac (as LAN client) gets no IPv4/IPv6 Internet and no DNS answer. Any success is a FAIL.
 
-A probe that cannot run is **never** a pass: `curl` missing, a curl exit other than 6/7/28 (resolve/connect/timeout) or a missing positive control (the same probe must succeed in german first, on the router in t03 and on the Mac before the tests start) is a FAIL; unrecognised `ip route get` output, missing `ip`, `nslookup`, `lsmod` or empty `iptables -S FORWARD` output are FAILs too.
+A probe that cannot run is **never** a pass: `curl` missing, a curl exit other than 6/7/28 (resolve/connect/timeout) or a missing positive control (the same probe must succeed in exit first, on the router in t03 and on the Mac before the tests start) is a FAIL; unrecognised `ip route get` output, missing `ip`, `nslookup`, `lsmod` or empty `iptables -S FORWARD` output are FAILs too.
 
 ## Reading the report
 

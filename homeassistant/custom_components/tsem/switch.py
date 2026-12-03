@@ -27,8 +27,8 @@ class TsemModeSwitch(TsemEntity, SwitchEntity):
     @property
     def is_on(self) -> bool | None:
         mode = self.derived.get("desired_mode")
-        if mode in ("german", "direct"):
-            return mode == "german"
+        if mode in ("exit", "direct"):
+            return mode == "exit"
         return None  # no valid mode saved: unknown, not "off"
 
     @property
@@ -48,7 +48,7 @@ class TsemModeSwitch(TsemEntity, SwitchEntity):
             await self.coordinator.async_request_refresh()
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self._set("german")
+        await self._set("exit")
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._set("direct")

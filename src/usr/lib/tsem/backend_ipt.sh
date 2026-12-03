@@ -13,7 +13,7 @@
 #    for LAN traffic: it is prohibited, not sent out via WAN.
 #
 #  Layer 2  netfilter       (own chain, jumped to from FORWARD position 1)
-#      TSEM_FWD:  german   LAN -> tailscale0 | LAN -> LAN | else REJECT
+#      TSEM_FWD:  exit   LAN -> tailscale0 | LAN -> LAN | else REJECT
 #                 blocked  LAN -> tailnet only | LAN -> LAN | else REJECT
 #                 open     RETURN
 #    The jump is the FIRST rule of FORWARD, so later fw3 ACCEPT / RELATED /
@@ -22,7 +22,7 @@
 #    covers the gap.
 #
 #  Router-originated traffic (RC2): chain TSEM_OUT, jumped to from OUTPUT position 1
-#      TSEM_OUT:  german|blocked  lo | tailscale0 | LAN ifaces | tailscaled underlay (marked)
+#      TSEM_OUT:  exit|blocked  lo | tailscale0 | LAN ifaces | tailscaled underlay (marked)
 #                                 | DHCP/ND | optional NTP  -> RETURN, everything else REJECT
 #                 open            RETURN
 #    This is the ONLY layer for router-own traffic (policy routing cannot cover it: connected
@@ -72,7 +72,7 @@ _tmo() { # _tmo SECONDS cmd...
 # how be_guard_get tells the two scopes apart.
 _g_fw_one() { # state "extra match" (the family variables _tn and _as are set by the caller)
 	for _l in $TSEM_LAN_IFACES; do
-		if [ "$1" = german ]; then
+		if [ "$1" = exit ]; then
 			echo "-A TSEM_FWD -i $_l${2:+ $2} -o $TSEM_TS_IFACE -j RETURN"
 			for _x in $TSEM_ALLOW_OUT_IFACES; do echo "-A TSEM_FWD -i $_l${2:+ $2} -o $_x -j RETURN"; done
 		else
@@ -397,7 +397,7 @@ _rt_state() { # -> all|none|partial  (all = exactly the rules of the current sco
 # Hardware/software fast paths (Qualcomm/MediaTek "SFE"/shortcut-fe/fast_classifier, fw3 flow
 # offloading) cache established flows and forward them WITHOUT traversing iptables or re-evaluating
 # ip rules. A LAN->WAN flow that was set up while the guard was open (or via a now-dead exit node)
-# would then keep leaking after the guard closes. Therefore, while the guard is german|blocked:
+# would then keep leaking after the guard closes. Therefore, while the guard is exit|blocked:
 #   TSEM_FASTPATH=unload  the modules are removed (rmmod) and the result is VERIFIED; failure = guard not installed
 #   TSEM_FASTPATH=refuse  nothing is touched; a loaded fast path simply makes the guard "inconsistent" (leak_risk)
 # Offload flows from fw3 (FLOWOFFLOAD target in FORWARD) are detected too; they cannot be unloaded,
@@ -482,7 +482,7 @@ _fw_apply() { # state
 	return 0
 }
 
-_chain_state() { # family chain parent sumfile -> open|german|blocked|none|inconsistent
+_chain_state() { # family chain parent sumfile -> open|exit|blocked|none|inconsistent
 	_c=$(_ipcmd "$1")
 	_ipt "$_c" -S "$2" >/dev/null 2>&1 || { echo none; return; }
 	_hook_ok "$_c" filter "$3" "$2" || { echo inconsistent; return; }
@@ -492,7 +492,7 @@ _chain_state() { # family chain parent sumfile -> open|german|blocked|none|incon
 	case $_st in *tsem:scope*) _sc=split; _st=$(printf '%s\n' "$_st" | grep -v '^tsem:scope$') ;; esac
 	case $_st in
 	tsem:open) _r=open ;;
-	tsem:german) _r=german ;;
+	tsem:exit | tsem:german) _r=exit ;;   # tsem:german: rules written by 1.3.x, replaced by the next apply
 	tsem:blocked) _r=blocked ;;
 	*) echo inconsistent; return ;;
 	esac
@@ -553,7 +553,7 @@ be_guard_get() {
 }
 
 be_guard_set() {
-	case $1 in open | german | blocked) ;; *) return 1 ;; esac
+	case $1 in open | exit | blocked) ;; *) return 1 ;; esac
 	_SC=$(intent_mode_peek)
 	[ -n "$TSEM_LAN_IFACES" ] || { log "TSEM_LAN_IFACES is empty"; return 1; }
 	if _v6_kernel && ! _have_v6; then
@@ -795,7 +795,7 @@ be_probe_egress() {
 	fi
 	# Two rounds: right after an exit node was selected the first connection can be lost while
 	# tailscaled sets up the path (DERP first, direct later). A failure of BOTH rounds over
-	# all URLs is a real failure; fail-closed is unchanged (no success = no german guard).
+	# all URLs is a real failure; fail-closed is unchanged (no success = no exit guard).
 	_pe_r=0 _pe_d=''
 	while [ "$_pe_r" -lt 2 ]; do
 		for _u in $TSEM_PROBE_URLS; do

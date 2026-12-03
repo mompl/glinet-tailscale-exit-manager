@@ -37,7 +37,7 @@ _dnsup_needed() {
 	return 1
 }
 
-# dnsup_sync STATE   (open|german|blocked): makes the file match the state. Idempotent; restarts dnsmasq only when the file changed,
+# dnsup_sync STATE   (open|exit|blocked): makes the file match the state. Idempotent; restarts dnsmasq only when the file changed,
 # detached, so a mode change never waits for it. Never fails: a missing dnsmasq or directory simply means there is nothing to do.
 dnsup_sync() {
 	_ds_dir=${TSEM_DNSMASQ_DIR:-/tmp/dnsmasq.d}
@@ -78,6 +78,6 @@ dnsup_tick() {
 	_dt_l=''; read -r _dt_l <"$TSEM_RUN_DIR/dnsup" 2>/dev/null || _dt_l=''
 	if is_epoch "$_dt_l" && is_epoch "$_dt_n" && [ "$_dt_n" -ge "$_dt_l" ] && [ $((_dt_n - _dt_l)) -lt 30 ]; then return 0; fi
 	is_epoch "$_dt_n" && printf '%s\n' "$_dt_n" >"$TSEM_RUN_DIR/dnsup" 2>/dev/null
-	dnsup_sync german
+	dnsup_sync exit
 	return 0
 }

@@ -53,7 +53,7 @@ test_guard_open_works_without_ip6tables_but_protected_modes_stay_refused() {
 	TSEM_LAN_IFACES=lo
 	_want_g=open; be_guard_set open || { echo "open must work without ip6tables"; exit 1; }
 	_want_g=blocked; be_guard_set blocked 2>/dev/null && { echo "blocked must be refused without ip6tables"; exit 1; }
-	_want_g=german; be_guard_set german 2>/dev/null && { echo "german must be refused without ip6tables"; exit 1; }
+	_want_g=exit; be_guard_set exit 2>/dev/null && { echo "exit must be refused without ip6tables"; exit 1; }
 	exit 0 ) || fail "guard behaviour without ip6tables is wrong"
 }
 
@@ -67,7 +67,7 @@ test_guard_get_reports_open_as_healthy_without_ip6tables_but_never_a_protected_s
 	_g4x=open; [ "$(be_guard_get)" = open ] || { echo "open without ip6tables must be reported open (was: inconsistent => ERROR in the GUI)"; exit 1; }
 	_g4x=none; [ "$(be_guard_get)" = none ] || { echo "no chain must stay none"; exit 1; }
 	_g4x=blocked; [ "$(be_guard_get)" = inconsistent ] || { echo "blocked cannot be verified without ip6tables"; exit 1; }
-	_g4x=german; [ "$(be_guard_get)" = inconsistent ] || { echo "german cannot be verified without ip6tables"; exit 1; }
+	_g4x=exit; [ "$(be_guard_get)" = inconsistent ] || { echo "exit cannot be verified without ip6tables"; exit 1; }
 	exit 0 ) || fail "guard_get without ip6tables is wrong"
 }
 

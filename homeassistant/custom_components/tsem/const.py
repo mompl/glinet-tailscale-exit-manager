@@ -8,5 +8,5 @@ DEFAULT_PORT = 8443
 DEFAULT_SSL = True
 DEFAULT_SCAN_INTERVAL = 15
 MIN_SCAN_INTERVAL = 5
-PLATFORMS = ["switch", "sensor", "binary_sensor", "button"]
+PLATFORMS = ["switch", "select", "sensor", "binary_sensor", "button"]
 TO_REDACT = {"password", "username", "host", "token", "ubus_rpc_session"}

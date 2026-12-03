@@ -143,8 +143,8 @@ return view.extend({
 		var foBox = E('input', { type: 'checkbox', id: 'tsem-failover', checked: cfg.failover === 'off' ? null : 'checked' });
 		function nameOf(ip) { var n = opts.filter(function(o) { return o.ip === ip; })[0]; return n && n.name !== ip ? n.name : ''; }
 
-		var btnGerman = E('button', { 'class': 'btn cbi-button cbi-button-action', id: 'tsem-btn-german', click: function() {
-			return self.act(callSetMode('german', 'gui', false)); } }, T('to_german', l));
+		var btnGerman = E('button', { 'class': 'btn cbi-button cbi-button-action', id: 'tsem-btn-exit', click: function() {
+			return self.act(callSetMode('exit', 'gui', false)); } }, T('to_exit', l));
 		var btnDirect = E('button', { 'class': 'btn cbi-button cbi-button-negative', id: 'tsem-btn-direct', click: function() {
 			if (!window.confirm(T('confirm_direct', l))) return;
 			return self.act(callSetMode('direct', 'gui', true)); } }, T('to_direct', l));

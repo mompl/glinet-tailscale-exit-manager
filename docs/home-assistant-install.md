@@ -12,7 +12,7 @@ minimal Home Assistant stand-in. It has **never been loaded in a real Home Assis
 
 | # | Prerequisite | How to check |
 |---|---|---|
-| 1 | Router acceptance has passed (`ROUTER ACCEPTANCE COMPLETE`), TSEM in mode german or direct, native or LuCI GUI working | Mac run report |
+| 1 | Router acceptance has passed (`ROUTER ACCEPTANCE COMPLETE`), TSEM in mode exit or direct, native or LuCI GUI working | Mac run report |
 | 2 | HA OS reachable at 10.20.0.11 from the Mac; HA can reach `http://10.20.0.1:80/ubus` (LAN side only) | from HA: *Developer tools* cannot curl; use the integration setup step "cannot_connect" as the test, or the SSH add-on: `curl -s -d '{"jsonrpc":"2.0","id":1,"method":"call","params":["00000000000000000000000000000000","session","login",{"username":"x","password":"x"}]}' http://10.20.0.1/ubus` must answer JSON |
 | 3 | A **dedicated router user** for HA (not `root`) with the rpcd ACL group `tsem-write` (see `docs/api.md`) | `tsem-api-check` on the router, or the Mac runner's `mac.api.auth.rw` |
 | 4 | The API is **not** reachable from the WAN | Mac report line `api.wan-exposure` PASS |
@@ -53,7 +53,7 @@ Manual checks (record the result of each; an unexecuted line is NOT PASS):
 
 | Check | Expected | Result |
 |---|---|---|
-| Switch ON in HA | `tsem status` mode german, source `ha`, guard german (kill switch active) | |
+| Switch ON in HA | `tsem status` mode exit, source `ha`, guard exit (kill switch active) | |
 | Switch OFF in HA | mode direct, only because you pressed it (guard open with an empty split list; devices on the list stay blocked, `scope=split`) | |
 | Set SPLIT or BLOCKED on the router GUI | `sensor.…_operating_mode` shows `split` / `blocked`, the mode switch shows *unknown*, *requested mode reached* is on for SPLIT | |
 | Change on the router GUI / hardware switch (ON = EXIT, OFF = SPLIT, it always wins, also out of DIRECT or BLOCKED) | HA shows the new state within the polling interval (15 s) | |

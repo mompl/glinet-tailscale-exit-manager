@@ -13,7 +13,7 @@ Hardware switch (`tsem-switch.sh`), Home Assistant (`tsem-mqtt`, MQTT only), CLI
 
 | Command | Purpose |
 |---|---|
-| `tsem set german\|direct [--source X] [--no-wait]` | switch on/off (ON = exit manager, OFF = plain internet) |
+| `tsem set exit\|direct [--source X] [--no-wait]` | switch on/off (ON = exit manager, OFF = plain internet) |
 | `tsem failover auto\|off\|now` | auto-failover on/off, or trigger a manual failover now (refused if the other node is not usable) |
 | `tsem status [--json]` | state, kill switch, leak_risk (rc 1 if a leak is possible) |
 | `tsem diag` | read-only evidence (DNS, rules, hook) |
@@ -44,8 +44,8 @@ successes to accept, `RETURN_N` successes before returning to primary, exponenti
 - Acceptance: `tools/tsem-rc3-acceptance.sh` (read-only) + `tools/run-rc3-acceptance-mac.sh`; activation and rollback: `rc3-activation.md`.
 
 ## RC3.1 (0.1.0-rc3.1)
-Found on the real GL-MT3000 (hardware acceptance, 2026-11-17): with the guard `german`, internet egress through both exit nodes works, but tsem rejected the primary (reachable only through a DERP relay at ~230 ms) and, in the failed run, both nodes.
-- Probe tolerance: `be_probe_reach` tries `tailscale ping` up to 3 times (4 s each); `be_probe_egress` runs two rounds over all probe URLs. A node that never answers still fails; fail-closed is unchanged (no success, no `german` guard).
+Found on the real GL-MT3000 (hardware acceptance, 2026-11-17): with the guard `exit`, internet egress through both exit nodes works, but tsem rejected the primary (reachable only through a DERP relay at ~230 ms) and, in the failed run, both nodes.
+- Probe tolerance: `be_probe_reach` tries `tailscale ping` up to 3 times (4 s each); `be_probe_egress` runs two rounds over all probe URLs. A node that never answers still fails; fail-closed is unchanged (no success, no `exit` guard).
 - Visibility: every probe verdict is logged once per change (`logread | grep "tsem: probe"`), e.g. `probe primary: rejected: node is offline` or `probe primary: egress FAILED`. Before this, a rejected node left no trace.
 - The version is bumped so that the acceptance tool's wire step installs the fix on a router that already runs 0.1.0-rc3 (the tool skips wiring when installed == staged version).
 - Mac tool: the abort message names the way back to the internet (`tsem set direct`, the user's decision) and where to read the reason.

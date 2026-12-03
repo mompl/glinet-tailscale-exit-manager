@@ -29,7 +29,7 @@ test_leaktest_passes_when_the_exit_address_differs_from_the_own_one() {
 	_lt_setup
 	tsem set direct >/dev/null 2>&1; _lt >/dev/null
 	printf '198.51.100.77\n' >"$T/ip"
-	go_german
+	go_exit
 	_o=$(_lt) || fail "must pass: $_o"
 	assert_contains pass "PASS  address" "$_o"
 	assert_contains txt "not your own (203.0.113.5)" "$_o"
@@ -41,7 +41,7 @@ test_leaktest_passes_when_the_exit_address_differs_from_the_own_one() {
 test_leaktest_fails_when_the_address_outside_is_the_own_uplink_address() {
 	_lt_setup
 	tsem set direct >/dev/null 2>&1; _lt >/dev/null
-	go_german
+	go_exit
 	if _o=$(_lt); then fail "the own address outside must FAIL: $_o"; fi
 	assert_contains fail "FAIL  address" "$_o"
 	assert_contains why "OWN uplink address" "$_o"
@@ -49,7 +49,7 @@ test_leaktest_fails_when_the_address_outside_is_the_own_uplink_address() {
 
 test_leaktest_says_so_when_the_own_address_is_not_known_yet() {
 	_lt_setup
-	go_german
+	go_exit
 	_o=$(_lt) || fail "unknown baseline is not a failure: $_o"
 	assert_contains info "INFO  address" "$_o"
 	assert_contains hint "not known yet" "$_o"
@@ -59,7 +59,7 @@ test_leaktest_warns_when_the_router_reaches_the_internet_over_ipv6() {
 	_lt_setup
 	tsem set direct >/dev/null 2>&1; _lt >/dev/null
 	printf '198.51.100.77\n' >"$T/ip"; : >"$T/v6.ok"
-	go_german
+	go_exit
 	_o=$(_lt) || fail "a warning is not a failure: $_o"
 	assert_contains warn "WARN  ipv6-traffic" "$_o"
 	assert_contains addr "2001:db8::7" "$_o"
@@ -79,7 +79,7 @@ test_leaktest_blocked_passes_only_when_nothing_leaves_the_router() {
 
 test_leaktest_fails_when_the_kill_switch_does_not_match_the_mode() {
 	_lt_setup
-	go_german
+	go_exit
 	printf 'open\n' >"$TSEM_MOCK_DIR/guard"
 	if _o=$(_lt); then fail "an open guard in the exit mode must FAIL: $_o"; fi
 	assert_contains fail "FAIL  kill-switch" "$_o"
@@ -90,7 +90,7 @@ test_leaktest_only_informs_when_device_dns_is_not_redirected_it_is_the_default()
 	export TSEM_DNS_REDIRECT=''
 	tsem set direct >/dev/null 2>&1; _lt >/dev/null
 	printf '198.51.100.77\n' >"$T/ip"
-	go_german
+	go_exit
 	_o=$(_lt) || fail "a warning is not a failure: $_o"
 	assert_contains info "INFO  dns" "$_o"
 	assert_contains res "leaktest: pass" "$_o"
@@ -99,7 +99,7 @@ test_leaktest_only_informs_when_device_dns_is_not_redirected_it_is_the_default()
 test_leaktest_names_a_dns_failure_of_the_router_instead_of_blaming_the_exit_node() {
 	_lt_setup
 	tsem set direct >/dev/null 2>&1; _lt >/dev/null
-	go_german
+	go_exit
 	: >"$T/curl.rc6"
 	_o=$(_lt) || fail "a warning is not a failure: $_o"
 	assert_contains dns "WARN  router-dns" "$_o"
@@ -119,11 +119,11 @@ test_leaktest_json_is_one_object_with_checks_and_never_contains_quotes_in_texts(
 	_lt_setup
 	tsem set direct >/dev/null 2>&1; _lt >/dev/null
 	printf '198.51.100.77\n' >"$T/ip"
-	go_german
+	go_exit
 	_j=$(_lt --json)
 	case $_j in '{'*'}') ;; *) fail "not one JSON object: $_j" ;; esac
 	assert_contains res '"result":"pass"' "$_j"
-	assert_contains mode '"mode":"german"' "$_j"
+	assert_contains mode '"mode":"exit"' "$_j"
 	assert_contains chk '"name":"address"' "$_j"
 	assert_contains scope '"scope":"router"' "$_j"
 	command -v python3 >/dev/null 2>&1 && { printf '%s' "$_j" | python3 -c 'import sys,json; d=json.load(sys.stdin); assert len(d["checks"])>=4' || fail "JSON does not parse or has too few checks"; }

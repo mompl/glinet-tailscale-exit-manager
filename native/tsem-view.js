@@ -73,7 +73,7 @@ var CSS = [
 	'.tsem-fic{flex:0 0 auto;width:38px;height:38px;border-radius:11px;background:var(--fb);color:var(--fc);display:flex;align-items:center;justify-content:center}',
 	'.tsem-fx{min-width:0}.tsem-fl{font-size:.72em;letter-spacing:.07em;text-transform:uppercase;color:var(--mut)}.tsem-fv{font-weight:700;line-height:1.3;word-break:break-word}.tsem-fs{font-size:.8em;color:var(--mut);word-break:break-word}',
 	'.tsem-ic{display:block}.tsem-tic{display:inline-flex;width:34px;height:34px;border-radius:10px;align-items:center;justify-content:center;margin-bottom:4px}',
-	'.tsem-t-german .tsem-tic{background:rgba(22,163,74,.16);color:#16a34a}.tsem-t-split .tsem-tic{background:rgba(37,99,235,.16);color:#2563eb}.tsem-t-direct .tsem-tic{background:rgba(245,158,11,.2);color:#f59e0b}.tsem-t-blocked .tsem-tic{background:rgba(239,68,68,.16);color:#ef4444}',
+	'.tsem-t-exit .tsem-tic{background:rgba(22,163,74,.16);color:#16a34a}.tsem-t-split .tsem-tic{background:rgba(37,99,235,.16);color:#2563eb}.tsem-t-direct .tsem-tic{background:rgba(245,158,11,.2);color:#f59e0b}.tsem-t-blocked .tsem-tic{background:rgba(239,68,68,.16);color:#ef4444}',
 	'.tsem-msg{margin:0 0 16px;padding:10px 14px;border-radius:10px;background:var(--soft);border-left:4px solid var(--info)}.tsem-msgbad{border-left-color:var(--bad)}',
 	'.tsem-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:0 0 16px;box-shadow:0 1px 3px rgba(0,0,0,.05)}',
 	'.tsem-h{margin:0 0 10px;font-size:1em;font-weight:600}.tsem-sum{cursor:pointer;margin:0}',
@@ -85,9 +85,9 @@ var CSS = [
 	'.tsem-tile{position:relative;text-align:left;border:2px solid var(--line);background:var(--soft);color:var(--fg);border-radius:14px;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:4px;font:inherit;transition:transform .12s,border-color .12s,box-shadow .12s}',
 	'.tsem-tile:hover:not([disabled]){transform:translateY(-2px);box-shadow:0 6px 14px rgba(0,0,0,.12)}.tsem-tile[disabled]{opacity:.6;cursor:progress}',
 	'.tsem-tt{font-size:1.1em;font-weight:700}.tsem-ts{font-size:.85em;color:var(--mut)}',
-	'.tsem-on{background:var(--card);box-shadow:0 0 0 3px rgba(37,99,235,.15)}.tsem-t-german.tsem-on{border-color:var(--ok)}.tsem-t-split.tsem-on{border-color:#2563eb}.tsem-t-direct.tsem-on{border-color:var(--warn)}.tsem-t-blocked.tsem-on{border-color:var(--bad)}',
+	'.tsem-on{background:var(--card);box-shadow:0 0 0 3px rgba(37,99,235,.15)}.tsem-t-exit.tsem-on{border-color:var(--ok)}.tsem-t-split.tsem-on{border-color:#2563eb}.tsem-t-direct.tsem-on{border-color:var(--warn)}.tsem-t-blocked.tsem-on{border-color:var(--bad)}',
 	'.tsem-badge{position:absolute;top:10px;right:12px;font-size:.7em;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#fff;background:var(--acc);border-radius:999px;padding:2px 8px}',
-	'.tsem-t-german .tsem-badge{background:var(--ok)}.tsem-t-split .tsem-badge{background:#2563eb}.tsem-t-direct .tsem-badge{background:var(--warn)}.tsem-t-blocked .tsem-badge{background:var(--bad)}',
+	'.tsem-t-exit .tsem-badge{background:var(--ok)}.tsem-t-split .tsem-badge{background:#2563eb}.tsem-t-direct .tsem-badge{background:var(--warn)}.tsem-t-blocked .tsem-badge{background:var(--bad)}',
 	'.tsem-pend{border-style:dashed;border-color:var(--warn)}.tsem-badge.tsem-bw{background:var(--warn)}',
 	'.tsem-svg{width:100%;height:auto;display:block;color:var(--fg)}.tsem-ev{display:flex;align-items:baseline;gap:10px;padding:5px 0;border-bottom:1px solid var(--line)}.tsem-ev:last-child{border-bottom:0}.tsem-evt{flex:0 0 5.5em;color:var(--mut);font-family:monospace;font-size:.85em}.tsem-evm{min-width:0;word-break:break-word}',
 	'.tsem-hint{color:var(--mut);font-size:.82em;padding:2px 0 6px}',
@@ -135,7 +135,7 @@ var CSS = [
 	'.tsem-tile:active:not([disabled]){transform:scale(.97)}.tsem-on .tsem-tt{animation:tsem-in .35s ease both}',
 	/* the active mode glows in the tile and in the status banner: EXIT green, SPLIT blue, DIRECT pink-red, BLOCKED yellow; stripe band on top, label at the bottom; DIRECT and BLOCKED also get a bolt every 3 s */
 	'.tsem-tile{overflow:hidden;isolation:isolate;min-height:8.2em}',
-	'.tsem-t-german,.tsem-h-german{--c:#00e676;--c2:#06140c;--glow:0,230,118}.tsem-t-split,.tsem-h-split{--c:#38bdf8;--c2:#08121a;--glow:56,189,248}',
+	'.tsem-t-exit,.tsem-h-exit{--c:#00e676;--c2:#06140c;--glow:0,230,118}.tsem-t-split,.tsem-h-split{--c:#38bdf8;--c2:#08121a;--glow:56,189,248}',
 	'.tsem-t-direct,.tsem-h-direct{--c:#ff2d55;--c2:#1a0b10;--glow:255,45,85}.tsem-t-blocked,.tsem-h-blocked{--c:#ffe600;--c2:#14120a;--glow:255,230,0}',
 	'.tsem-t-direct .tsem-tic{background:rgba(255,45,85,.16);color:#ff2d55}.tsem-t-blocked .tsem-tic{background:rgba(234,179,8,.2);color:#ca8a04}',
 	'.tsem-stripe,.tsem-bolt,.tsem-lbl{display:none}',
@@ -288,7 +288,7 @@ return {
 		},
 		toBlocked: function() { return this.act(this.call('set_mode', { mode: 'blocked', source: 'gui' }), 'blocked'); },
 		toSplit: function() { return this.act(this.call('set_mode', { mode: 'split', source: 'gui' }), 'split'); },
-		toGerman: function() { return this.act(this.call('set_mode', { mode: 'german', source: 'gui' }), 'german'); },
+		toGerman: function() { return this.act(this.call('set_mode', { mode: 'exit', source: 'gui' }), 'exit'); },
 		toDirect: function() {
 			if (typeof window !== 'undefined' && !window.confirm(T('confirm_direct', this.l))) return null;
 			var p = { mode: 'direct', source: 'gui', confirm: true };
@@ -409,8 +409,8 @@ return {
 		var self = this, l = self.l, st = self.status, d = Logic.describe(st, l);
 		var has = !!(st && st.state);
 		if (!has && !self.loaded) d = { headline: T('loading', l), tone: 'info', alerts: [], reachedOk: false };
-		var wantKey = !has ? '' : st.mode === 'direct' ? 'direct' : st.mode === 'german' ? 'german' : st.mode === 'split' ? 'split' : 'blocked';
-		var curKey = !has ? '' : st.mode === 'direct' ? (d.reachedOk ? 'direct' : '') : (st.state === 'PRIMARY_ACTIVE' || st.state === 'SECONDARY_ACTIVE') ? (st.mode === 'split' ? 'split' : 'german') : st.mode === 'blocked' ? 'blocked' : '';
+		var wantKey = !has ? '' : st.mode === 'direct' ? 'direct' : st.mode === 'exit' ? 'exit' : st.mode === 'split' ? 'split' : 'blocked';
+		var curKey = !has ? '' : st.mode === 'direct' ? (d.reachedOk ? 'direct' : '') : (st.state === 'PRIMARY_ACTIVE' || st.state === 'SECONDARY_ACTIVE') ? (st.mode === 'split' ? 'split' : 'exit') : st.mode === 'blocked' ? 'blocked' : '';
 		function el(tag, cls, kids, attrs) { return h(tag, { class: cls, attrs: attrs || {} }, kids == null ? [] : [].concat(kids)); }
 		var ICONS = {
 			shield: [ [ 'path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' } ] ],
@@ -452,7 +452,7 @@ return {
 				/* DIRECT and BLOCKED glow while they are really active: a stripe band on top, a bolt every 3 seconds, a label at the bottom */
 				el('span', 'tsem-stripe', ''),
 				(key === 'direct' || key === 'blocked') ? h('svg', { class: 'tsem-bolt', attrs: { viewBox: '0 0 44 66', 'aria-hidden': 'true' } }, [ h('path', { attrs: { d: 'M28 0L6 36h14l-8 30L40 26H25z', fill: 'currentColor' } }) ]) : null,
-				el('span', 'tsem-tic', [ icon(key === 'german' ? 'globe' : key === 'split' ? 'split' : key === 'direct' ? 'shieldslash' : 'ban', 20) ]), el('span', 'tsem-tt', title), el('span', 'tsem-ts', sub),
+				el('span', 'tsem-tic', [ icon(key === 'exit' ? 'globe' : key === 'split' ? 'split' : key === 'direct' ? 'shieldslash' : 'ban', 20) ]), el('span', 'tsem-tt', title), el('span', 'tsem-ts', sub),
 				el('span', 'tsem-lbl', T('tile.lbl_' + key, l)),
 				on ? el('span', 'tsem-badge', T('tile.current', l)) : (chg && pend ? el('span', 'tsem-badge tsem-bw', [ el('i', 'tsem-spin', ''), T('tile.going', l) ]) : leaving ? el('span', 'tsem-badge tsem-bl', T('tile.leaving', l)) : (pend ? el('span', 'tsem-badge tsem-bw', T('tile.pending', l)) : null))
 			]);
@@ -566,7 +566,7 @@ return {
 			var stName = T('st.' + st.state, l);
 			if (stName === 'st.' + st.state) stName = st.state;
 			var hasExit = st.active_exit && st.active_exit !== 'none';
-			var modeTone = st.mode === 'direct' ? 'warn' : (st.mode === 'german' || st.mode === 'split') ? 'ok' : 'bad';
+			var modeTone = st.mode === 'direct' ? 'warn' : (st.mode === 'exit' || st.mode === 'split') ? 'ok' : 'bad';
 			kids.push(el('div', 'tsem-facts', [
 				fact(modeTone, 'target', T('desired', l), T('mode.' + (st.mode || 'none'), l)),
 				fact(d.reachedOk ? (d.tone === 'ok' ? 'ok' : (st.state === 'SECONDARY_ACTIVE' ? 'lime' : 'warn')) : (d.tone === 'info' ? 'info' : 'bad'), d.reachedOk ? 'check' : (d.tone === 'info' ? 'sync' : 'alert'), T('reached', l), d.reachedOk ? T('yes', l) + ': ' + stName : T('no', l) + ' (' + stName + ')'),
@@ -598,7 +598,7 @@ return {
 		kids.push(card(T('report', l), [
 			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-report', type: 'button' }, on: { click: self.runReport } }, T('report_show', l)) ]),
 			rp ? (rp.tracked > 0 ? el('div', '', [
-				row(T('mode.german', l), fdur(rp.seconds.exit)),
+				row(T('mode.exit', l), fdur(rp.seconds.exit)),
 				row(T('report_backup', l), fdur(rp.seconds.backup)),
 				row('BLOCKED', fdur(rp.seconds.blocked) + ' (' + rp.blocked_episodes + 'x)', rp.seconds.blocked > 0),
 				row('DIRECT', fdur(rp.seconds.direct) + ' (' + rp.direct_episodes + 'x)'),
@@ -662,7 +662,7 @@ return {
 		], 'serve'));
 		function modeCard() { return card(T('change_mode', l), [
 			el('div', 'tsem-tiles', [
-				tile('german', 'tsem-btn-german', T('mode.german', l), T('tile.german', l), self.toGerman),
+				tile('exit', 'tsem-btn-exit', T('mode.exit', l), T('tile.exit', l), self.toGerman),
 				tile('split', 'tsem-btn-split', T('mode.split', l), T('tile.split', l), self.toSplit),
 				tile('direct', 'tsem-btn-direct', T('mode.direct', l), T('tile.direct', l), self.toDirect),
 				tile('blocked', 'tsem-btn-blocked', T('mode.blocked', l), T('tile.blocked', l), self.toBlocked)
@@ -670,10 +670,10 @@ return {
 			row(T('direct_for', l), h('select', { class: 'tsem-select', attrs: { id: 'tsem-direct-for' }, domProps: { value: self.directFor }, on: { change: function(e) { self.directFor = e.target.value; } } },
 				[ [ '', 'direct_forever' ], [ '15m', 'd15' ], [ '1h', 'd1h' ], [ '4h', 'd4h' ], [ '12h', 'd12h' ] ].map(function(o) { return h('option', { attrs: { value: o[0], selected: self.directFor === o[0] ? 'selected' : null } }, T(o[1], l)); }))),
 			(st && st.direct_until > 0) ? el('div', 'tsem-msg', [
-				el('span', '', T('direct_timer', l).replace('{t}', new Date(st.direct_until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })).replace('{m}', st.direct_return === 'blocked' ? T('mode.blocked', l) : T('mode.german', l))),
+				el('span', '', T('direct_timer', l).replace('{t}', new Date(st.direct_until * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })).replace('{m}', st.direct_return === 'blocked' ? T('mode.blocked', l) : T('mode.exit', l))),
 				h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-keepdirect', type: 'button' }, on: { click: self.keepDirect } }, T('direct_timer_cancel', l))
 			]) : null,
-			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-failnow', type: 'button', disabled: (self.busy || !(st && (st.mode === 'german' || st.mode === 'split'))) ? 'disabled' : null }, on: { click: self.failNow } }, T('test_failover', l)) ]),
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-failnow', type: 'button', disabled: (self.busy || !(st && (st.mode === 'exit' || st.mode === 'split'))) ? 'disabled' : null }, on: { click: self.failNow } }, T('test_failover', l)) ]),
 			ihint('mode', T('test_failover_hint', l))
 		], 'mode'); }
 

@@ -78,23 +78,23 @@ test_delete_removes_the_profile_but_keeps_the_live_list() {
 
 test_in_the_exit_mode_a_switch_to_unusable_nodes_is_refused_and_changes_nothing() {
 	_pf_base; _pf_second
-	go_german
+	go_exit
 	mkdir -p "$TSEM_MOCK_DIR/node_bad"; : >"$TSEM_MOCK_DIR/node_bad/$A1"; : >"$TSEM_MOCK_DIR/node_bad/$A2"
 	if _o=$(tsem profile use travel 2>&1); then fail "must be refused: $_o"; fi
 	assert_contains why "BLOCKED" "$_o"
 	assert_eq prim "$P1" "$(_pf_prim)"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 }
 
 test_force_applies_it_anyway_and_the_guard_is_never_open() {
 	_pf_base; _pf_second
-	go_german
+	go_exit
 	mkdir -p "$TSEM_MOCK_DIR/node_bad"; : >"$TSEM_MOCK_DIR/node_bad/$A1"; : >"$TSEM_MOCK_DIR/node_bad/$A2"
 	tsem profile use travel --force >/dev/null 2>&1 || fail "--force must apply it"
 	assert_eq prim "$A1" "$(_pf_prim)"
 	tk 6
-	case $(guard) in german | blocked) ;; *) fail "the guard must stay closed, it is '$(guard)'" ;; esac
-	assert_eq mode german "$(st mode)"
+	case $(guard) in exit | blocked) ;; *) fail "the guard must stay closed, it is '$(guard)'" ;; esac
+	assert_eq mode exit "$(st mode)"
 }
 
 test_in_direct_a_switch_to_unusable_nodes_only_warns() {

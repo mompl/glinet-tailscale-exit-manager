@@ -14,7 +14,7 @@ test_split_runs_the_exit_logic_but_the_guard_covers_the_listed_devices_only() {
 	assert_eq mode split "$(st mode)"
 	assert_eq state PRIMARY_ACTIVE "$(st state)"
 	assert_eq scope "split $M1" "$(scope)"
-	assert_eq guard german "$(guard)"
+	assert_eq guard exit "$(guard)"
 	assert_eq status_scope split "$(st scope)"
 	assert_eq status_macs "$M1" "$(st split_macs)"
 	assert_eq exit "$P1" "$(cat "$TSEM_MOCK_DIR/exit")"
@@ -23,7 +23,7 @@ test_split_runs_the_exit_logic_but_the_guard_covers_the_listed_devices_only() {
 test_the_scope_is_all_in_the_exit_mode_and_in_direct_without_a_list() {
 	tsem device add "$M1" >/dev/null 2>&1
 	go_split
-	go_german
+	go_exit
 	assert_eq scope all "$(scope)"
 	assert_eq status_scope all "$(st scope)"
 	tsem device remove "$M1" >/dev/null 2>&1
@@ -56,16 +56,16 @@ test_split_fails_over_like_the_exit_mode() {
 	tk 12
 	assert_eq exit "$P2" "$(cat "$TSEM_MOCK_DIR/exit")"
 	assert_eq scope "split $M1" "$(scope)"
-	case $(guard) in german | blocked) ;; *) fail "the guard must stay closed" ;; esac
+	case $(guard) in exit | blocked) ;; *) fail "the guard must stay closed" ;; esac
 }
 
 test_the_guard_never_opens_when_going_from_the_exit_mode_to_split_and_back() {
-	go_german
+	go_exit
 	_e=$(wc -l <"$TSEM_MOCK_DIR/events" | tr -d ' ')
 	tsem set split --no-wait >/dev/null 2>&1; tk 8
 	tsem set exit --no-wait >/dev/null 2>&1; tk 8
 	assert_never_open_after "$_e"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 }
 
 test_split_needs_a_primary_node_and_is_refused_while_serving() {
@@ -114,7 +114,7 @@ test_changing_the_list_in_split_reapplies_the_rules_and_flushes_the_changed_devi
 	assert_contains flush "flush $M1 $M2" "$(cat "$TSEM_MOCK_DIR/events")"
 	tsem device remove "$M1" >/dev/null 2>&1 || fail "remove failed"
 	assert_eq scope "split $M2" "$(scope)"
-	assert_eq guard german "$(guard)"
+	assert_eq guard exit "$(guard)"
 }
 
 test_changing_the_list_never_opens_the_guard() {
@@ -128,7 +128,7 @@ test_changing_the_list_never_opens_the_guard() {
 
 test_the_list_is_kept_when_the_mode_changes() {
 	tsem device add "$M1" >/dev/null 2>&1
-	go_split; go_german
+	go_split; go_exit
 	tsem set direct --no-wait >/dev/null 2>&1; tk 2
 	assert_eq list "$M1" "$(tsem device list)"
 }
@@ -181,7 +181,7 @@ test_direct_with_an_empty_list_is_open_as_before() {
 
 test_direct_holds_from_every_mode_and_never_lets_the_listed_device_through() {
 	tsem device add "$M1" >/dev/null 2>&1
-	go_german
+	go_exit
 	_e=$(wc -l <"$TSEM_MOCK_DIR/events" | tr -d ' ')
 	tsem set direct --no-wait >/dev/null 2>&1; tk 3
 	assert_eq guard blocked "$(guard)"; assert_eq scope "split $M1" "$(scope)"

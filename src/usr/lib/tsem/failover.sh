@@ -163,11 +163,11 @@ fo_state_name() {
 	echo "${_fn_n}_ACTIVE"
 }
 
-# fo_guard_for STATE -> open|german|blocked   (the ONLY place that maps state to guard)
+# fo_guard_for STATE -> open|exit|blocked   (the ONLY place that maps state to guard)
 fo_guard_for() {
 	case $1 in
 	DISABLED) echo open ;;
-	PRIMARY_ACTIVE | SECONDARY_ACTIVE | DEGRADED) echo german ;;
+	PRIMARY_ACTIVE | SECONDARY_ACTIVE | DEGRADED) echo exit ;;
 	*) echo blocked ;;
 	esac
 }

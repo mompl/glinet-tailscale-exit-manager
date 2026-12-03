@@ -35,23 +35,23 @@ Scripted, with backup, passive install, an independent recovery watchdog and a t
 
 Each step is a change on the live router and is run by hand, one at a time, with `tsem set direct` as the way out:
 1. Install passively into the normal paths: `sh install.sh --yes` (no `--enable`, no `--replace-gl-hook`). Check `tsem intent-check`.
-2. `tsem set german`; verify `tsem status` (`guard=german`, `leak_risk=false`, fast path gone: `lsmod | grep -i -E 'shortcut|sfe|fast_classifier'` empty).
+2. `tsem set exit`; verify `tsem status` (`guard=exit`, `leak_risk=false`, fast path gone: `lsmod | grep -i -E 'shortcut|sfe|fast_classifier'` empty).
 3. From a LAN client: `curl -4 https://ifconfig.co` shows the German exit; DNS: `nslookup example.com` works; a client with a hard-coded DNS (`nslookup example.com 8.8.8.8`) goes through the tunnel (check on the exit node) and **never** leaves via the WAN (`tcpdump -ni apclix0 port 53` on the router stays silent).
 4. Router-own traffic: `wget -qO- https://ifconfig.co` on the router shows the exit address or fails; `tcpdump -ni apclix0` shows only tailscaled's own underlay traffic.
 5. remote-site: ping/connect to hosts in 10.30.0.0/24, 10.30.1.0/24, 10.30.2.0/24; masquerade untouched (`iptables-save -t nat` identical before/after).
 6. Fail-over: tsem switches to the Secondary (100.64.0.31) when the Primary (100.64.0.30) dies; block Primary reachability, expect `SECONDARY_ACTIVE`, then block both, expect `BLOCKED` (LAN has no internet, no WAN fallback), restore the Primary, expect return after `TSEM_DWELL`/`TSEM_RETURN_N`.
 7. fw3 reload (`/etc/init.d/firewall reload`) while a client runs a continuous probe: expect no WAN answer at any time; then `/etc/init.d/tailscale restart`.
-8. Reboot with `german` intent and a probe running from a LAN client: expect no WAN answer during boot (`logread | grep tsem`, `tsem status`).
+8. Reboot with `exit` intent and a probe running from a LAN client: expect no WAN answer during boot (`logread | grep tsem`, `tsem status`).
 A window that was not observed closed on the hardware is **open until proven otherwise**, whatever the netns tests say.
 
 ## Phase 3 - activation (after phase 2 passed)
 
 ```
-sh install.sh --yes --enable --replace-gl-hook --initial-mode german   # backs up the GL prototype script, adds boot links + fw3 include
+sh install.sh --yes --enable --replace-gl-hook --initial-mode exit   # backs up the GL prototype script, adds boot links + fw3 include
 /etc/init.d/tsem start
 tsem status && tsem selftest
 ```
-Stopping the service never opens the guard. The hardware switch then calls `tsem set german|split` (before 1.3: `german|direct`) (the prototype is no longer a second controller;
+Stopping the service never opens the guard. The hardware switch then calls `tsem set exit|split` (before 1.3: `exit|direct`) (the prototype is no longer a second controller;
 `/etc/gl-switch.d/tailscale-de.sh` is replaced and the original is kept under `/etc/tsem/backup/<stamp>/`).
 
 ## Rollback
@@ -63,5 +63,5 @@ Stopping the service never opens the guard. The hardware switch then calls `tsem
 | Remove tsem completely | `sh uninstall.sh --yes` (add `--purge` to drop config and backups) |
 | LAN has no internet / no access | ssh over the tailnet or the LAN address still works in every state (management is allowed); run `tsem set direct`. The hardware switch is only an input to `tsem set`; it cannot override a BLOCKED guard by itself |
 
-An invalid or missing `/etc/tsem/intent` is treated as **BLOCKED** (never DIRECT). Repair it explicitly with `tsem set german|direct`;
+An invalid or missing `/etc/tsem/intent` is treated as **BLOCKED** (never DIRECT). Repair it explicitly with `tsem set exit|direct`;
 the installer keeps an invalid file untouched and stores `intent.invalid-<stamp>`.

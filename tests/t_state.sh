@@ -1,9 +1,9 @@
 # shellcheck shell=sh
 # Intent storage, "last user action wins", fail-closed on bad intent.
 
-test_set_german_writes_valid_intent() {
-	tsem set german --no-wait --source hw || fail "set failed"
-	assert_eq mode german "$(st mode)"
+test_set_exit_writes_valid_intent() {
+	tsem set exit --no-wait --source hw || fail "set failed"
+	assert_eq mode exit "$(st mode)"
 	assert_eq source hw "$(st source)"
 	assert_eq seq 1 "$(st seq)"
 	assert_eq intent ok "$(st intent)"
@@ -11,30 +11,30 @@ test_set_german_writes_valid_intent() {
 }
 
 test_intent_file_mode_is_private() {
-	tsem set german --no-wait
+	tsem set exit --no-wait
 	_m=$(stat -c %a "$TSEM_STATE_DIR/intent")
 	assert_eq mode 600 "$_m"
 }
 
 test_same_mode_is_no_change() {
-	tsem set german --no-wait
+	tsem set exit --no-wait
 	_s=$(isum)
-	tsem set german --no-wait --source ha
+	tsem set exit --no-wait --source ha
 	assert_eq unchanged "$_s" "$(isum)"
 	assert_eq seq 1 "$(st seq)"
 }
 
 test_last_action_wins() {
-	tsem set german --no-wait --source hw
+	tsem set exit --no-wait --source hw
 	tsem set direct --no-wait --source ha
-	tsem set german --no-wait --source cli
-	assert_eq mode german "$(st mode)"
+	tsem set exit --no-wait --source cli
+	assert_eq mode exit "$(st mode)"
 	assert_eq seq 3 "$(st seq)"
 	assert_eq source cli "$(st source)"
 }
 
 test_readers_never_write_intent() {
-	tsem set german --no-wait
+	tsem set exit --no-wait
 	_s=$(isum)
 	tsem status >/dev/null; tsem status --json >/dev/null; tk 6; tsem boot; tsem reapply; tsem diag >/dev/null 2>&1
 	assert_eq "intent untouched" "$_s" "$(isum)"
@@ -42,7 +42,7 @@ test_readers_never_write_intent() {
 
 test_restart_does_not_replay_old_switch_position() {
 	# HA/hardware turned it OFF last; a later boot must not resurrect an older ON.
-	tsem set german --no-wait --source hw
+	tsem set exit --no-wait --source hw
 	tsem set direct --no-wait --source ha
 	rm -rf "$TSEM_RUN_DIR"/failover "$TSEM_MOCK_DIR"/guard
 	tsem boot
@@ -51,8 +51,8 @@ test_restart_does_not_replay_old_switch_position() {
 }
 
 test_tampered_intent_is_blocked_not_direct() {
-	tsem set german --no-wait
-	sed -i 's/^mode=german/mode=direct/' "$TSEM_STATE_DIR/intent"
+	tsem set exit --no-wait
+	sed -i 's/^mode=exit/mode=direct/' "$TSEM_STATE_DIR/intent"
 	assert_eq intent invalid "$(st intent)"
 	tsem boot
 	assert_eq guard blocked "$(guard)"
@@ -70,7 +70,7 @@ test_missing_intent_is_blocked_not_direct() {
 }
 
 test_corrupt_intent_garbage() {
-	tsem set german --no-wait
+	tsem set exit --no-wait
 	printf 'garbage\n' >"$TSEM_STATE_DIR/intent"
 	assert_eq intent invalid "$(st intent)"
 	tsem boot
@@ -87,7 +87,7 @@ test_invalid_arguments_rejected() {
 }
 
 test_explicit_blocked_mode_closes_the_guard_and_stays_closed() {
-	go_german
+	go_exit
 	tsem set blocked --no-wait --source gui || fail "set blocked failed"
 	assert_eq mode blocked "$(st mode)"
 	assert_eq guard blocked "$(guard)"
@@ -101,7 +101,7 @@ test_explicit_blocked_mode_closes_the_guard_and_stays_closed() {
 }
 
 test_blocked_never_turns_into_direct_and_leaving_it_is_explicit() {
-	go_german
+	go_exit
 	tsem set blocked --no-wait
 	for _i in 1 2 3; do tk 3; tsem reapply; done
 	[ "$(guard)" != open ] || fail "BLOCKED opened the guard"
@@ -109,8 +109,8 @@ test_blocked_never_turns_into_direct_and_leaving_it_is_explicit() {
 	assert_eq guard open "$(guard)"
 	tsem set blocked --no-wait
 	assert_eq guard blocked "$(guard)"
-	tsem set german --no-wait
-	assert_eq mode german "$(st mode)"
+	tsem set exit --no-wait
+	assert_eq mode exit "$(st mode)"
 	[ "$(guard)" != open ] || fail "GERMAN came up open"
 }
 
@@ -123,15 +123,15 @@ test_blocked_intent_survives_tampering_checks_and_rpc_accepts_it() {
 	assert_eq mode blocked "$(st mode)"
 }
 
-test_german_needs_primary() {
+test_exit_needs_primary() {
 	unset TSEM_PRIMARY
-	assert_rc "no primary" 2 tsem set german
+	assert_rc "no primary" 2 tsem set exit
 	[ ! -e "$TSEM_STATE_DIR/intent" ] || fail "intent written without primary"
 }
 
 test_concurrent_sets_keep_intent_consistent() {
 	for i in 1 2 3 4 5 6 7 8; do
-		if [ $((i % 2)) -eq 0 ]; then tsem set direct --no-wait --source ha & else tsem set german --no-wait --source hw & fi
+		if [ $((i % 2)) -eq 0 ]; then tsem set direct --no-wait --source ha & else tsem set exit --no-wait --source hw & fi
 	done
 	wait
 	assert_eq intent ok "$(st intent)"
@@ -144,7 +144,22 @@ test_concurrent_sets_keep_intent_consistent() {
 test_journal_is_bounded() {
 	_i=0
 	while [ $_i -lt 260 ]; do
-		tsem set german --no-wait; tsem set direct --no-wait; _i=$((_i + 2))
+		tsem set exit --no-wait; tsem set direct --no-wait; _i=$((_i + 2))
 	done
 	[ "$(wc -l <"$TSEM_RUN_DIR/journal")" -le 501 ] || fail "journal grew unbounded"
+}
+
+# 1.4.0 renamed the mode "german" to "exit". Everything 1.3.x wrote or typed must stay valid: nothing may turn BLOCKED by the update.
+test_intent_written_by_1_3_with_the_old_name_german_is_still_valid() {
+	tsem set exit --no-wait --source hw
+	grep -v '^crc=' "$TSEM_STATE_DIR/intent" | sed 's/^mode=exit/mode=german/' >"$TSEM_STATE_DIR/old.body"
+	grep -q '^mode=german' "$TSEM_STATE_DIR/old.body" || fail "test setup: old name not written"
+	{ cat "$TSEM_STATE_DIR/old.body"; printf 'crc=%s\n' "$(md5sum <"$TSEM_STATE_DIR/old.body" | cut -c1-32)"; } >"$TSEM_STATE_DIR/intent"
+	assert_eq intent ok "$(st intent)"
+	assert_eq mode exit "$(st mode)"
+}
+
+test_set_german_is_an_alias_for_exit() {
+	tsem set german --no-wait --source cli || fail "old name rejected"
+	assert_eq mode exit "$(st mode)"
 }

@@ -80,7 +80,7 @@ class SplitEnv(Env):
 def s_split_listed_device_uses_the_tunnel_everybody_else_is_direct(e):
     e.go_split()
     st = e.status()
-    check(st["state"] == "PRIMARY_ACTIVE" and st["guard"] == "german" and st["leak_risk"] == "false" and st["scope"] == "split", str(st))
+    check(st["state"] == "PRIMARY_ACTIVE" and st["guard"] == "exit" and st["leak_risk"] == "false" and st["scope"] == "split", str(st))
     check(e.client("udp") == "TUN" and e.client("tcp") == "TUN", "the listed device must use the tunnel")
     check(e.d("udp") == "WAN" and e.d("tcp") == "WAN", "an unlisted device must stay direct")
     check(e.r_udp() == "WAN", "the router itself must stay direct in split mode")
@@ -96,7 +96,7 @@ def s_split_with_the_tunnel_gone_only_the_listed_device_is_stopped(e):
     for _ in range(14):
         e.tick()
     st = e.status()
-    check(st["guard"] in ("german", "blocked") and st["leak_risk"] == "false" and st["mode"] == "split", str(st))
+    check(st["guard"] in ("exit", "blocked") and st["leak_risk"] == "false" and st["mode"] == "split", str(st))
     check(e.client("udp") is None and e.client("tcp") is None, "still stopped after the controller reacted")
     check(e.d("udp") == "WAN", "the other device is still direct")
 
@@ -128,7 +128,7 @@ def s_split_transitions_never_leak_the_listed_device(e):
         if e.status()["state"] == "PRIMARY_ACTIVE":
             break
     time.sleep(0.2)
-    e.go_german()      # split -> exit mode
+    e.go_exit()      # split -> exit mode
     time.sleep(0.2)
     e.go_split()       # exit mode -> split
     time.sleep(0.2)
@@ -167,12 +167,12 @@ def s_split_back_to_direct_leaves_no_rule_behind(e):
 
 def s_split_to_the_exit_mode_protects_everybody_and_removes_the_split_rules(e):
     e.go_split()
-    e.go_german()
+    e.go_exit()
     check("fwmark" not in e.rules(), "no split rule may remain: " + e.rules())
     check("-j MARK" not in e.iptc("-t", "mangle", "-S", "TSEM_MARK"), "no mark rule may remain")
     check(e.client() == "TUN" and e.d() == "TUN", "in the exit mode every device uses the tunnel")
     st = e.status()
-    check(st["scope"] == "all" and st["guard"] == "german" and st["leak_risk"] == "false", str(st))
+    check(st["scope"] == "all" and st["guard"] == "exit" and st["leak_risk"] == "false", str(st))
 
 
 def s_split_an_established_connection_does_not_bypass(e):
@@ -200,7 +200,7 @@ def s_split_adding_and_removing_a_device_takes_effect_at_once(e):
     check(e.client("udp") == "WAN" and e.client("tcp") == "WAN", "a device that was removed must be direct now")
     check(e.d("udp") == "TUN", "the other device keeps the tunnel")
     st = e.status()
-    check(st["guard"] == "german" and st["leak_risk"] == "false" and st["split_macs"] == M_D, str(st))
+    check(st["guard"] == "exit" and st["leak_risk"] == "false" and st["split_macs"] == M_D, str(st))
 
 
 def s_split_layer2_alone_stops_the_listed_device_when_the_marks_are_gone(e):
@@ -210,7 +210,7 @@ def s_split_layer2_alone_stops_the_listed_device_when_the_marks_are_gone(e):
     st = e.status()
     check(st["guard"] == "inconsistent" and st["leak_risk"] == "true", "the loss of the marks must be reported: " + str(st))
     e.tick()
-    check(e.status()["guard"] in ("german", "blocked") and e.client("udp") == "TUN", "tick must restore the marks")
+    check(e.status()["guard"] in ("exit", "blocked") and e.client("udp") == "TUN", "tick must restore the marks")
 
 
 def s_split_layer1_alone_stops_the_listed_device_when_the_firewall_is_flushed(e):
@@ -254,7 +254,7 @@ def s_direct_follows_the_list_at_once(e):
 
 
 def s_direct_never_lets_the_listed_device_through_when_changing_modes(e):
-    e.go_german()
+    e.go_exit()
     m = LeakMonitor(e)
     m.start()
     time.sleep(0.2)

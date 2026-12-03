@@ -23,7 +23,7 @@ mq() { "$SH" "$ROOT/src/usr/sbin/tsem-mqtt" >/dev/null 2>&1; }
 mq_cmd() { printf '%s\n' "$1 $2" >"$MQ_STUB_DIR/sub_queue"; }
 
 test_discovery_and_state_published() {
-	mq_setup; go_german; mq
+	mq_setup; go_exit; mq
 	_p=$(cat "$MQ_STUB_DIR/published")
 	assert_contains switch "homeassistant/switch/tsem_test/german_internet/config" "$_p"
 	assert_contains button "homeassistant/button/tsem_test/failover_now/config" "$_p"
@@ -34,28 +34,28 @@ test_discovery_and_state_published() {
 }
 
 test_discovery_commands_are_not_retained() {
-	mq_setup; go_german; mq
+	mq_setup; go_exit; mq
 	grep 'german_internet/config' "$MQ_STUB_DIR/published" | grep -q '"retain":false' || fail "switch discovery must declare retain:false"
 	grep 'failover_now/config' "$MQ_STUB_DIR/published" | grep -q '"retain":false' || fail "button discovery must declare retain:false"
 }
 
 test_discovery_payloads_are_valid_json() {
-	mq_setup; go_german; mq
+	mq_setup; go_exit; mq
 	command -v python3 >/dev/null 2>&1 || return 0
 	awk -F'\t' '$2 ~ /\/config$/ { print $3 }' "$MQ_STUB_DIR/published" | while IFS= read -r l; do
 		printf '%s' "$l" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["unique_id"] and d["device"]' || exit 1
 	done || fail "invalid discovery JSON"
 }
 
-test_command_on_sets_german_from_ha() {
+test_command_on_sets_exit_from_ha() {
 	mq_setup
 	mq_cmd tsem/test/cmd/german ON; mq
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 	assert_eq source ha "$(st source)"
 }
 
 test_command_off_sets_direct() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	mq_cmd tsem/test/cmd/german OFF; mq
 	assert_eq mode direct "$(st mode)"
 	assert_eq guard open "$(guard)"
@@ -70,7 +70,7 @@ test_subscribe_ignores_retained_and_uses_persistent_session() {
 }
 
 test_garbage_payloads_do_not_change_state() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	_s=$(isum)
 	for p in ON1 "ON;reboot" '$(touch x)' on "" TOGGLE; do mq_cmd tsem/test/cmd/german "$p"; mq; done
 	mq_cmd tsem/test/cmd/unknown ON; mq
@@ -80,14 +80,14 @@ test_garbage_payloads_do_not_change_state() {
 }
 
 test_publishing_state_never_writes_intent() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	_s=$(isum)
 	mq; mq; mq
 	assert_eq "intent untouched" "$_s" "$(isum)"
 }
 
 test_auto_failover_switch() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	mq_cmd tsem/test/cmd/auto_failover OFF; mq
 	assert_eq failover off "$(st failover)"
 	mq_cmd tsem/test/cmd/auto_failover ON; mq
@@ -95,7 +95,7 @@ test_auto_failover_switch() {
 }
 
 test_failover_now_button() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	mq_cmd tsem/test/cmd/failover_now PRESS; mq
 	tk 6
 	assert_eq state SECONDARY_ACTIVE "$(st state)"
@@ -111,7 +111,7 @@ test_password_not_on_command_line_and_options_file_private() {
 
 test_hw_and_ha_race_keeps_state_consistent() {
 	mq_setup
-	( tsem set german --no-wait --source hw ) &
+	( tsem set exit --no-wait --source hw ) &
 	mq_cmd tsem/test/cmd/german OFF; mq
 	wait
 	assert_eq intent ok "$(st intent)"
@@ -127,7 +127,7 @@ test_bad_config_rejected() {
 }
 
 test_mode_select_is_discovered_with_all_four_modes() {
-	mq_setup; go_german; mq
+	mq_setup; go_exit; mq
 	_l=$(grep 'select/tsem_test/mode/config' "$MQ_STUB_DIR/published") || fail "no mode select discovery"
 	for m in EXIT SPLIT DIRECT BLOCKED; do assert_contains "option $m" "\"$m\"" "$_l"; done
 	assert_contains retain '"retain":false' "$_l"
@@ -137,7 +137,7 @@ test_mode_select_is_discovered_with_all_four_modes() {
 }
 
 test_mode_commands_set_each_of_the_four_modes_from_ha() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	mq_cmd tsem/test/cmd/mode SPLIT; mq
 	assert_eq split split "$(st mode)"; assert_eq source ha "$(st source)"
 	mq_cmd tsem/test/cmd/mode DIRECT; mq
@@ -145,11 +145,11 @@ test_mode_commands_set_each_of_the_four_modes_from_ha() {
 	mq_cmd tsem/test/cmd/mode BLOCKED; mq
 	assert_eq blocked blocked "$(st mode)"; assert_eq guard blocked "$(guard)"
 	mq_cmd tsem/test/cmd/mode EXIT; mq
-	assert_eq exit german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 }
 
 test_mode_garbage_payloads_do_not_change_state() {
-	mq_setup; go_german
+	mq_setup; go_exit
 	_s=$(isum)
 	for p in split Exit "EXIT;reboot" '$(touch y)' "" TOGGLE german; do mq_cmd tsem/test/cmd/mode "$p"; mq; done
 	assert_eq "intent untouched" "$_s" "$(isum)"

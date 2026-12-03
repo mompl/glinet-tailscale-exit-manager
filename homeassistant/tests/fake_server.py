@@ -27,9 +27,9 @@ def ha_state(entity):
     st = dict(l.split("=", 1) for l in tsem("status").splitlines() if "=" in l)
     mode = st.get("mode", "none")
     if HA_BAD:
-        mode = "direct" if mode == "german" else "german"
+        mode = "direct" if mode == "exit" else "exit"
     vals = {
-        "switch.tailscale_exit_manager_exit_node_mode": "on" if mode == "german" else "off",
+        "switch.tailscale_exit_manager_exit_node_mode": "on" if mode == "exit" else "off",
         "sensor.tailscale_exit_manager_operating_mode": mode,
         "sensor.tailscale_exit_manager_active_exit_node": st.get("active_exit", "none"),
         "sensor.tailscale_exit_manager_failover_status": "armed",

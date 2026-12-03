@@ -53,7 +53,7 @@ const Logic = View.logic;
 
 async function main() {
 	// ---------- pure logic: every state is described truthfully
-	const base = { state: 'BLOCKED', mode: 'german', guard: 'blocked', intent: 'ok', leak_risk: false, kill_switch_active: true };
+	const base = { state: 'BLOCKED', mode: 'exit', guard: 'blocked', intent: 'ok', leak_risk: false, kill_switch_active: true };
 	let d = Logic.describe(Object.assign({}, base, { state: 'PRIMARY_ACTIVE', exit_node: '1.1.1.1', active_exit: '1.1.1.1' }), 'en');
 	assert.strictEqual(d.tone, 'ok'); assert.ok(d.reachedOk);
 	d = Logic.describe(Object.assign({}, base, { state: 'SECONDARY_ACTIVE' }), 'en'); assert.strictEqual(d.tone, 'warn'); assert.ok(d.reachedOk); assert.ok(/SECONDARY/.test(d.headline));
@@ -97,9 +97,9 @@ async function main() {
 
 	// GERMAN requested while BOTH exit nodes are down -> must not claim success
 	down(P1); down(P2);
-	await find(root, 'tsem-btn-german').click();
+	await find(root, 'tsem-btn-exit').click();
 	let res = text(find(root, 'tsem-result'));
-	assert.ok(/Requested: german/.test(res), res);
+	assert.ok(/Requested: exit/.test(res), res);
 	assert.ok(!/EXIT is active/.test(res + status()), 'no invented success: ' + res);
 	assert.ok(/NOT reached|BLOCKED|Not reached/.test(headline()), headline());
 	assert.ok(/no \(/.test(status()));
@@ -120,7 +120,7 @@ async function main() {
 	// DIRECT: declined confirmation changes nothing; accepted confirmation switches
 	confirmAnswer = false;
 	await find(root, 'tsem-btn-direct').click();
-	assert.strictEqual(api('status').status.mode, 'german');
+	assert.strictEqual(api('status').status.mode, 'exit');
 	confirmAnswer = true;
 	await find(root, 'tsem-btn-direct').click();
 	assert.strictEqual(api('status').status.mode, 'direct');
@@ -128,7 +128,7 @@ async function main() {
 	assert.strictEqual(api('status').status.source, 'gui');
 
 	// back to GERMAN, then save the configuration (nodes picked from the tailnet list)
-	await find(root, 'tsem-btn-german').click();
+	await find(root, 'tsem-btn-exit').click();
 	tick(8);
 	const pSel = find(root, 'tsem-primary'), sSel = find(root, 'tsem-secondary');
 	assert.ok(pSel.children.length >= 2 && !JSON.stringify(pSel).includes('100.64.0.99'), 'non-exit peer must not be offered');

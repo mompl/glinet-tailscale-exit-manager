@@ -16,7 +16,7 @@ source=$5"
 test_intent_written_with_the_real_clock_is_valid() {
 	t_setup
 	unset TSEM_NOW
-	tsem set german --no-wait >/dev/null 2>&1
+	tsem set exit --no-wait >/dev/null 2>&1
 	_o=$(tsem intent-check); _rc=$?
 	assert_eq rc 0 "$_rc"; assert_contains ok 'reason=ok' "$_o"
 	_ts=$(sed -n 's/^ts=//p' "$TSEM_STATE_DIR/intent")
@@ -25,15 +25,15 @@ test_intent_written_with_the_real_clock_is_valid() {
 
 test_intent_epoch_boundaries() {
 	t_setup
-	_mkintent german auto 1 1790000000 test
+	_mkintent exit auto 1 1790000000 test
 	assert_contains ten 'reason=ok' "$(tsem intent-check)"
-	_mkintent german auto 1 17900000000 test
+	_mkintent exit auto 1 17900000000 test
 	assert_contains eleven 'reason=ok' "$(tsem intent-check)"
-	_mkintent german auto 1 179000000000 test
+	_mkintent exit auto 1 179000000000 test
 	assert_contains twelve 'reason=seq-ts' "$(tsem intent-check)"
-	_mkintent german auto 1 17x00 test
+	_mkintent exit auto 1 17x00 test
 	assert_contains alpha 'reason=seq-ts' "$(tsem intent-check)"
-	_mkintent german auto 1790000000 1790000000 test
+	_mkintent exit auto 1790000000 1790000000 test
 	assert_contains seq10 'reason=seq-ts' "$(tsem intent-check)"
 }
 

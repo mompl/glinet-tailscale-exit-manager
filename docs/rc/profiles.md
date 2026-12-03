@@ -19,7 +19,7 @@ In the GL.iNet web page the card **Profile** shows the same list with a selectio
 - It contains **only** the node list (rank 1 first, up to 8), the node names and the mode label. Notifications, DNS, subnets and every kill-switch setting stay global:
   a profile can never weaken the protection.
 - **Switching never opens the kill switch.** The list is written like `tsem config set` does, the controller verifies the new nodes from scratch and the guard stays
-  closed meanwhile (`german` stays `german`, `blocked` stays `blocked`).
+  closed meanwhile (`exit` stays `exit`, `blocked` stays `blocked`).
 - In the exit mode a switch to nodes that **cannot be used right now** is refused (the router would go BLOCKED), nothing is changed. `--force` applies it anyway. In DIRECT
   or BLOCKED nothing uses the list at the moment, so it is only a warning.
 - **A fallback stays inside the profile.** If all nodes of a profile are down the router goes BLOCKED; it never continues through another profile, because that would silently

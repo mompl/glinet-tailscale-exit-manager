@@ -8,7 +8,7 @@ Whitelisted `KEY=value` lines only; values containing `$ ` `` ` `` `; | & < > ( 
 | TSEM_LAN_IFACES | LAN bridges to protect (default `br-lan`) |
 | TSEM_TS_IFACE | tailscale interface (`tailscale0`) |
 | TSEM_ALLOW_SUBNETS4/6, TSEM_TAILNET4/6 | extra destinations allowed via tailscale0 in BLOCKED (GERMAN allows all via tailscale0). Shipped: `TSEM_ALLOW_SUBNETS4="10.30.0.0/24 10.30.1.0/24 10.30.2.0/24"` (remote-site). No blanket RFC1918; further advertised subnets (see `ip route show table 52`) must be listed explicitly |
-| TSEM_ALLOW_OUT_IFACES | extra egress ifaces allowed in german mode (default none) |
+| TSEM_ALLOW_OUT_IFACES | extra egress ifaces allowed in exit mode (default none) |
 | TSEM_FAIL_N / UP_N / RETURN_N | hysteresis thresholds (clamped: RETURN_N ≥ UP_N) |
 | TSEM_BACKOFF_MIN / MAX, TSEM_INTERVAL | retry backoff, fast tick seconds |
 | TSEM_NODES / TSEM_NODE_NAMES | **v1.1:** the exit nodes as an ordered list (up to 8, rank 1 = preferred). `TSEM_NODES="100.64.0.10 100.64.0.11 100.64.0.12"`, `TSEM_NODE_NAMES="a b c"` (`-` = no name). Failover walks down the list; auto-return goes back to the best healthy rank. TSEM_PRIMARY / TSEM_SECONDARY (and their names) are the older form of rank 1 and 2: they are read when TSEM_NODES is empty and are kept equal to rank 1 and 2 when the list is set. `tsem config set TSEM_NODES=... TSEM_NODE_NAMES=...` writes all of them together |

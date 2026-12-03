@@ -82,11 +82,11 @@ test_controller_starts_the_notifier_only_when_configured_and_state_changed() {
 	printf '#!/bin/sh\necho "$*" >>"%s/notify.calls"\n' "$T" >"$T/bin/fake-notify"; chmod +x "$T/bin/fake-notify"
 	export TSEM_NOTIFY_BIN=$T/bin/fake-notify
 	rm -f "$T/notify.conf"
-	tsem set german --no-wait >/dev/null 2>&1; tick_n 12 2>/dev/null || { _i=0; while [ $_i -lt 12 ]; do tsem tick >/dev/null 2>&1; TSEM_NOW=$((TSEM_NOW + 5)); export TSEM_NOW; _i=$((_i + 1)); done; }
+	tsem set exit --no-wait >/dev/null 2>&1; tick_n 12 2>/dev/null || { _i=0; while [ $_i -lt 12 ]; do tsem tick >/dev/null 2>&1; TSEM_NOW=$((TSEM_NOW + 5)); export TSEM_NOW; _i=$((_i + 1)); done; }
 	sleep 1
 	[ ! -s "$T/notify.calls" ] || fail "without a config file the notifier must not run"
 	_nt_conf ''
-	tsem set direct --no-wait >/dev/null 2>&1; tsem tick >/dev/null 2>&1; : >"$T/notify.calls"; tsem set german --no-wait >/dev/null 2>&1; _i=0; while [ $_i -lt 12 ]; do tsem tick >/dev/null 2>&1; TSEM_NOW=$((TSEM_NOW + 5)); export TSEM_NOW; _i=$((_i + 1)); done
+	tsem set direct --no-wait >/dev/null 2>&1; tsem tick >/dev/null 2>&1; : >"$T/notify.calls"; tsem set exit --no-wait >/dev/null 2>&1; _i=0; while [ $_i -lt 12 ]; do tsem tick >/dev/null 2>&1; TSEM_NOW=$((TSEM_NOW + 5)); export TSEM_NOW; _i=$((_i + 1)); done
 	sleep 1
 	assert_contains called "tick " "$(cat "$T/notify.calls" 2>/dev/null)"
 }
@@ -96,10 +96,10 @@ test_switching_to_direct_or_blocked_by_hand_sends_a_message_but_switching_to_exi
 	printf '#!/bin/sh\necho "$*" >>"%s/notify.calls"\n' "$T" >"$T/bin/fake-notify"; chmod +x "$T/bin/fake-notify"
 	export TSEM_NOTIFY_BIN=$T/bin/fake-notify
 	: >"$T/notify.calls"
-	tsem set german --no-wait >/dev/null 2>&1
+	tsem set exit --no-wait >/dev/null 2>&1
 	sleep 1
 	[ ! -s "$T/notify.calls" ] || fail "set exit must not announce a transitional BLOCKED"
-	go_german
+	go_exit
 	: >"$T/notify.calls"
 	tsem set direct --no-wait >/dev/null 2>&1
 	sleep 1

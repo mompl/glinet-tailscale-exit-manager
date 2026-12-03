@@ -18,7 +18,7 @@
 #        THE final acceptance in one command: reuses the backup and staging of `prepare` (nothing is repeated or
 #        overwritten), verifies them against the router, then: hardware-switch gate (SWITCH-ON|SWITCH-OFF), watchdog
 #        verified by really using it + WIRE-RC3, tests t00..t08 (RUN-TESTS), INTEGRATE-SWITCH (boot link, switch hook,
-#        service), final mode german verified, persistence check, watchdog disarmed, one report. Any FAIL stops the run
+#        service), final mode exit verified, persistence check, watchdog disarmed, one report. Any FAIL stops the run
 #        and starts the recovery (never opens the kill switch).
 #   sh tools/run-rc3-active-mac.sh --stage DIR accept
 #        THE single start command: prepare (fresh backup + stage of THIS checkout, BACKUP/STAGE-RC3) and then final, in one run.
@@ -257,11 +257,11 @@ observe_point() { # emits Mac-side evidence lines (appended to the report)
 	case $_n in
 	blocked)
 		# the Mac must NOT reach the Internet; "no answer" only counts when curl itself works (positive control from a
-		# german point: EXPECT_IP set) and failed with resolve/connect/timeout, never with a TLS/usage/other error
+		# exit point: EXPECT_IP set) and failed with resolve/connect/timeout, never with a TLS/usage/other error
 		_blk4=no; case $_rc4 in 6 | 7 | 28) _blk4=yes ;; esac
 		if [ -n "$_v4" ] || [ -n "$_v6" ]; then say "$(printf '%-5s %-24s ' FAIL mac.blocked)LAN client reached the Internet while BLOCKED: v4='${_v4}' v6='${_v6}' (UNPROTECTED PATH)"
-		elif [ -z "$EXPECT_IP" ]; then say "$(printf '%-5s %-24s ' FAIL mac.blocked)no positive control: this computer never reached the Internet at a german point (curl may be broken): inconclusive, NOT a pass"
-		elif [ "$_blk4" = yes ]; then say "$(printf '%-5s %-24s ' PASS mac.blocked)LAN client has NO IPv4 Internet while BLOCKED (curl exit $_rc4, and curl worked at a german point: no unprotected WAN fallback seen from the client)"
+		elif [ -z "$EXPECT_IP" ]; then say "$(printf '%-5s %-24s ' FAIL mac.blocked)no positive control: this computer never reached the Internet at a exit point (curl may be broken): inconclusive, NOT a pass"
+		elif [ "$_blk4" = yes ]; then say "$(printf '%-5s %-24s ' PASS mac.blocked)LAN client has NO IPv4 Internet while BLOCKED (curl exit $_rc4, and curl worked at a exit point: no unprotected WAN fallback seen from the client)"
 		else say "$(printf '%-5s %-24s ' FAIL mac.blocked)curl exit $_rc4 does not prove a blocked path (inconclusive, NOT a pass)"; fi
 		[ -z "$_d" ] && say "$(printf '%-5s %-24s ' PASS mac.blocked.dns)LAN client DNS did not resolve while BLOCKED" || say "$(printf '%-5s %-24s ' WARN mac.blocked.dns)LAN client DNS answered ($_d): cached or local answer? check the router DNS chain"
 		;;
@@ -279,7 +279,7 @@ observe_point() { # emits Mac-side evidence lines (appended to the report)
 TESTS_ALL="t00_activate t01_primary t02_failover t03_both_down t04_dns t05_ipv6 t06_fastpath t07_fwreload t08_tsrestart"
 test_effect() {
 	case $1 in
-	t00_activate) echo "switches the router to mode german: ALL LAN clients are routed through the exit node; if no exit node works they have no Internet" ;;
+	t00_activate) echo "switches the router to mode exit: ALL LAN clients are routed through the exit node; if no exit node works they have no Internet" ;;
 	t01_primary) echo "read-only checks of the primary exit node" ;;
 	t02_failover) echo "forces primary -> secondary -> primary by identity mismatch in foreground ticks; clients briefly switch exit node" ;;
 	t03_both_down) echo "simulates BOTH exit nodes down: LAN clients LOSE the Internet on purpose (BLOCKED) until the nodes are usable again" ;;
@@ -310,14 +310,14 @@ do_test() {
 		# positive control for the BLOCKED observation: this computer's curl must reach the Internet before the faults start
 		mac_curl 4
 		if [ -n "$MC_OUT" ]; then EXPECT_IP=$MC_OUT; say "$(printf '%-5s %-24s ' PASS mac.control)curl on this computer reaches the Internet before the tests (public IP $MC_OUT): a later failure is real evidence"
-		else say "$(printf '%-5s %-24s ' WARN mac.control)curl on this computer does not reach the Internet now (exit $MC_RC): the BLOCKED observation will count as inconclusive unless a german hold point succeeds first"; fi
+		else say "$(printf '%-5s %-24s ' WARN mac.control)curl on this computer does not reach the Internet now (exit $MC_RC): the BLOCKED observation will count as inconclusive unless a exit hold point succeeds first"; fi
 	else
 		say "observer: OFF (no LAN client path or --no-observe): router-side evidence only"
 	fi
 	confirm ARM-RECOVERY "Phase C starts an independent watchdog process on the router (own process, not tsem, not this Mac)." \
 		"If no keepalive arrives for ${TIMEOUT}s (this Mac gone, ssh dead, a test stuck) it runs RECOVERY:" \
 		"  removes the test fault, starts tailscaled if needed, 'tsem reapply' (guard from the intent), 'tsem tick' until an exit node is active." \
-		"RECOVERY never opens the kill switch: with mode german the LAN stays blocked rather than unprotected." \
+		"RECOVERY never opens the kill switch: with mode exit the LAN stays blocked rather than unprotected." \
 		"Manual recovery any time on the router:  sh $AR_RUN/recover.sh now" || return 2
 	run_logged recovery-arm "$TIMEOUT" || { say "Watchdog did not arm: no active test is allowed."; return 1; }
 	_env="AR_OBSERVER=$_obs AR_SSH_PATH=${_path:-unknown} AR_RUN=$AR_RUN AR_STRICT_PRIMARY=1"
@@ -375,7 +375,7 @@ do_test() {
 	run_logged status || true
 	# F07: ask about DISARM only when there is a running watchdog to disarm; otherwise say what really happened.
 	if RS recovery-ensure >/dev/null 2>&1; then
-		if confirm DISARM "Stops the recovery watchdog. The kill switch stays as it is (guard german or blocked)." "Without DISARM the watchdog runs RECOVERY at its deadline (harmless if everything is fine)."; then
+		if confirm DISARM "Stops the recovery watchdog. The kill switch stays as it is (guard exit or blocked)." "Without DISARM the watchdog runs RECOVERY at its deadline (harmless if everything is fine)."; then
 			run_logged recovery-disarm
 		fi
 	else
@@ -424,7 +424,7 @@ abort_recover() {
 	run_logged recover || true
 	run_logged status || true
 	run_logged recovery-disarm || true
-	say "The router is left with the guard closed (german/blocked) or direct only if that was your explicit mode before."
+	say "The router is left with the guard closed (exit/blocked) or direct only if that was your explicit mode before."
 	say "NO INTERNET FOR THE LAN? That is the closed kill switch doing its job. To go online unprotected, YOUR decision: ssh root 'tsem set direct'"
 	say "Why a node was rejected (logged since this run):  ssh root 'logread | grep \"tsem: probe\" | tail -20'"
 	say "Options: 'repair' (an interrupted install), 'rollback' (back to the previous tsem version), 'direct' (explicitly open the kill switch). Read the FAIL lines above."
@@ -434,14 +434,14 @@ abort_recover() {
 ask_switch() {
 	say; say "  Hardware switch gate: the physical switch position cannot be read by software."
 	say "  Put the GL hardware switch where you want it for normal operation and do NOT touch it during the whole run."
-	say "  ON = the 'Tailscale Germany' position (the tsem hook maps on/1/true to german), OFF = direct (off/0/false)."
-	say "  The run sets the router to german at the end whatever the switch says; a switch that stands on OFF changes nothing until you next move it."
+	say "  ON = the 'Tailscale Germany' position (the tsem hook maps on/1/true to exit), OFF = direct (off/0/false)."
+	say "  The run sets the router to exit at the end whatever the switch says; a switch that stands on OFF changes nothing until you next move it."
 	printf '  Type exactly  SWITCH-ON  or  SWITCH-OFF  to state the position (anything else cancels): '
 	_a=''
 	read -r _a || _a=''
 	case $_a in
-	SWITCH-ON) say "  confirmed: the switch stands on ON (german)"; HW_SWITCH=on; return 0 ;;
-	SWITCH-OFF) say "  confirmed: the switch stands on OFF (direct)"; HW_SWITCH=off; say "$(printf '%-5s %-24s ' WARN hwswitch.declared)the switch stands on OFF but the run ends in german: the next move of the switch to ON is a no-op, a move to OFF would open the kill switch by your decision"; return 0 ;;
+	SWITCH-ON) say "  confirmed: the switch stands on ON (exit)"; HW_SWITCH=on; return 0 ;;
+	SWITCH-OFF) say "  confirmed: the switch stands on OFF (direct)"; HW_SWITCH=off; say "$(printf '%-5s %-24s ' WARN hwswitch.declared)the switch stands on OFF but the run ends in exit: the next move of the switch to ON is a no-op, a move to OFF would open the kill switch by your decision"; return 0 ;;
 	esac
 	say "  not confirmed: nothing was changed"
 	return 1
@@ -459,7 +459,7 @@ acceptance_table() {
 	ACC_PASS=0 ACC_BAD=0
 	say; say "ACCEPTANCE CRITERIA (PASS only with evidence in this report; everything else is NOT accepted)"
 	crit "DIRECT internet via the WAN (hardware switch OFF)" "switch\\.direct\\.egress"
-	crit "DIRECT proven from this computer as a LAN client before the first german test" "mac\\.direct"
+	crit "DIRECT proven from this computer as a LAN client before the first exit test" "mac\\.direct"
 	crit "GERMAN internet via a German exit node" "t01\\.egress|final\\.mode"
 	crit "Primary exit node verified" "t01\\.primary"
 	crit "Secondary exit node verified (failover to it works)" "t02\\.egress|t02\\.exit"
@@ -523,11 +523,11 @@ mac_api_gui_check() {
 					_st=$(ubus_rpc "$_sid" tsem status '{}' | tr -d ' \n\t')
 					_rm=$(RS status 2>/dev/null | sed -n 's/.*mode=\([a-z]*\).*/\1/p' | head -n 1)
 					case $_st in *'"ok":true'*"\"mode\":\"$_rm\""*) _rd=1 ;; *) _rd=0 ;; esac
-					# the write path is exercised with a request that changes nothing (mode german while german)
+					# the write path is exercised with a request that changes nothing (mode exit while exit)
 					_wr=0
-					if [ "$_rm" = german ]; then
-						_w=$(ubus_rpc "$_sid" tsem set_mode '{"mode":"german","source":"api"}' | tr -d ' \n\t')
-						case $_w in *'"ok":true'*'"requested":"german"'*"\"mode\":\"german\""*) _wr=1 ;; esac
+					if [ "$_rm" = exit ]; then
+						_w=$(ubus_rpc "$_sid" tsem set_mode '{"mode":"exit","source":"api"}' | tr -d ' \n\t')
+						case $_w in *'"ok":true'*'"requested":"exit"'*"\"mode\":\"exit\""*) _wr=1 ;; esac
 					fi
 					if [ "$_rd" = 1 ] && [ "$_wr" = 1 ]; then mrow PASS mac.api.auth.rw "authenticated read matches the controller (mode=$_rm) and the write path answers with the state it reached (no-op request)"
 					else mrow FAIL mac.api.auth.rw "authenticated read=$_rd write=$_wr (router mode '$_rm')"; API_FAILS=$((API_FAILS + 1)); fi
@@ -567,7 +567,7 @@ mac_native_check() {
 	esac
 	# the state after that request must still be the one before it
 	_rm=$(RS status 2>/dev/null | sed -n 's/.*mode=\([a-z]*\).*/\1/p' | head -n 1)
-	[ "$_rm" = german ] && mrow PASS mac.native.unauth.state "the mode is still german after the unauthenticated DIRECT attempt" || { mrow FAIL mac.native.unauth.state "the router mode is '$_rm' after an unauthenticated DIRECT attempt"; return 1; }
+	[ "$_rm" = exit ] && mrow PASS mac.native.unauth.state "the mode is still exit after the unauthenticated DIRECT attempt" || { mrow FAIL mac.native.unauth.state "the router mode is '$_rm' after an unauthenticated DIRECT attempt"; return 1; }
 	# what only a person with a browser can see is attested, never assumed
 	printf '  Open the GL.iNet web UI (%s), log in as usual: is there APPLICATIONS > Tailscale Exit Manager right below Tailscale, does it open WITHOUT a LuCI login and show the controller state (also on the phone)?\n  Type exactly  NATIVE-OK  to attest it, or  NATIVE-SKIP  to leave it UNVERIFIED: ' "$_g"
 	_a=''; read -r _a || _a=''
@@ -624,7 +624,7 @@ do_final() {
 		_obs=1; say "observer: this computer is a LAN client and checks the Internet from the client side at the hold points"
 		mac_curl 4
 		if [ -n "$MC_OUT" ]; then EXPECT_IP=$MC_OUT; say "$(printf '%-5s %-24s ' PASS mac.control)curl on this computer reaches the Internet (public IP $MC_OUT): a later failure is real evidence"
-		else say "$(printf '%-5s %-24s ' WARN mac.control)curl on this computer does not reach the Internet now (exit $MC_RC): BLOCKED observations count as inconclusive unless a german point succeeds first"; fi
+		else say "$(printf '%-5s %-24s ' WARN mac.control)curl on this computer does not reach the Internet now (exit $MC_RC): BLOCKED observations count as inconclusive unless a exit point succeeds first"; fi
 	else say "observer: OFF (no LAN client path or --no-observe): router-side evidence only"; fi
 	say; say "### Step 2: hardware switch gate"
 	ask_switch || return 2
@@ -637,22 +637,22 @@ do_final() {
 		"Watchdog timeout: ${TIMEOUT}s without keepalive runs RECOVERY (never opens the kill switch)." || return 2
 	run_logged "recovery-arm $TIMEOUT $_sd" || { say "The recovery watchdog could not be armed/verified: NOTHING was wired."; run_logged recovery-disarm || true; return 1; }
 	run_logged "wire --confirm-wire $_bk $_sd" || { say "Wiring failed and the previous version was restored (read the FAIL lines)."; run_logged recovery-disarm || true; return 1; }
-	say; say "### Step 3b: DIRECT recovery path on the LIVE router (must work BEFORE the first german test)"
+	say; say "### Step 3b: DIRECT recovery path on the LIVE router (must work BEFORE the first exit test)"
 	confirm PROVE-DIRECT "Runs 'tsem set direct' now: the kill switch is OFF and ALL LAN clients use the WAN directly (no exit node) for a few seconds." \
-		"It then requires the router's own Internet over the WAN. If this fails the run stops: no german test is started." \
-		"The run continues in german only after this proof (the first test t00 sets german again)." || { abort_recover "DIRECT proof not confirmed"; return 2; }
-	run_logged "return-to-direct --confirm-direct" || { abort_recover "the live DIRECT path is not proven (no WAN egress in direct): no german test was started"; return 1; }
+		"It then requires the router's own Internet over the WAN. If this fails the run stops: no exit test is started." \
+		"The run continues in exit only after this proof (the first test t00 sets exit again)." || { abort_recover "DIRECT proof not confirmed"; return 2; }
+	run_logged "return-to-direct --confirm-direct" || { abort_recover "the live DIRECT path is not proven (no WAN egress in direct): no exit test was started"; return 1; }
 	if [ "$_obs" -eq 1 ]; then
-		# DIRECT must also work for a real LAN client: this computer, over the router, before the first german test
+		# DIRECT must also work for a real LAN client: this computer, over the router, before the first exit test
 		_mi=0; MC_OUT=''
 		while [ "$_mi" -lt 5 ] && [ -z "$MC_OUT" ]; do mac_curl 4; [ -n "$MC_OUT" ] || sleep 3; _mi=$((_mi + 1)); done
 		if [ -n "$MC_OUT" ]; then mrow PASS mac.direct "this computer (a LAN client) reaches the Internet in DIRECT (public IP $MC_OUT)"; EXPECT_IP=$MC_OUT
-		else mrow FAIL mac.direct "this computer (a LAN client) has NO Internet in DIRECT: the DIRECT path is not proven for clients"; abort_recover "DIRECT is not usable from the LAN client: no german test was started"; return 1; fi
+		else mrow FAIL mac.direct "this computer (a LAN client) has NO Internet in DIRECT: the DIRECT path is not proven for clients"; abort_recover "DIRECT is not usable from the LAN client: no exit test was started"; return 1; fi
 	else
 		mrow WARN mac.direct "NOT TESTED: this computer is not a LAN client of the router (or --no-observe): DIRECT was proven from the router only"
 	fi
 	say; say "### Step 4: tests t00..t08 (disruptive on purpose)"
-	confirm RUN-TESTS "Runs t00 .. t08 in one go: t00 sets mode german (ALL LAN clients go through the exit node), t02 forces a failover, t03 simulates BOTH exit nodes down" \
+	confirm RUN-TESTS "Runs t00 .. t08 in one go: t00 sets mode exit (ALL LAN clients go through the exit node), t02 forces a failover, t03 simulates BOTH exit nodes down" \
 		"(LAN clients LOSE the Internet on purpose), t07 reloads the firewall, t08 restarts tailscale (no Internet for some seconds; skipped when this ssh session is on the tailnet)." \
 		"The first FAIL stops the run and starts the recovery. These are simulated faults on the real router, not a real outage of the exit nodes." || { abort_recover "tests not confirmed"; return 2; }
 	_env="AR_OBSERVER=$_obs AR_SSH_PATH=${_path:-unknown} AR_RUN=$AR_RUN AR_STRICT_PRIMARY=1"
@@ -671,7 +671,7 @@ do_final() {
 		"  - the tsem daemon starts. If any check fails everything is undone and the guard stays closed." || { abort_recover "integration not confirmed"; return 2; }
 	run_logged "go-live --confirm-golive $_bk $_sd" || { abort_recover "go-live failed (it was undone by the router)"; return 1; }
 	say; say "### Step 6: final operating mode, persistence"
-	run_logged final-state || { abort_recover "the final mode german could not be verified"; return 1; }
+	run_logged final-state || { abort_recover "the final mode exit could not be verified"; return 1; }
 	run_logged "persist-check $_sd" || { abort_recover "persistence/boot check failed"; return 1; }
 	run_logged extnet-check || { abort_recover "remote-site routes are not preserved"; return 1; }
 	say; say "### Step 7: hardware switch, end to end (YOU flip the physical switch; the router only watches)"
@@ -683,7 +683,7 @@ do_final() {
 		_seq="off on"; [ "$HW_SWITCH" = off ] && _seq="on off on"
 		SW_RESULT=PASS
 		for _p in $_seq; do
-			say "  >>> Flip the hardware switch to $(echo "$_p" | tr a-z A-Z) NOW (waiting up to ${AR_SWITCH_MAX:-120}s). OFF = direct internet (kill switch open by YOUR switch), ON = german."
+			say "  >>> Flip the hardware switch to $(echo "$_p" | tr a-z A-Z) NOW (waiting up to ${AR_SWITCH_MAX:-120}s). OFF = direct internet (kill switch open by YOUR switch), ON = exit."
 			run_logged "switch-watch $_p ${AR_SWITCH_MAX:-120}" || { SW_RESULT=FAIL; abort_recover "hardware switch to $_p did not produce the expected state"; return 1; }
 		done ;;
 	*) say "$(printf '%-5s %-24s ' WARN switch.skipped)hardware switch NOT verified (UNVERIFIED): the physical switch may do nothing" ;;
@@ -710,10 +710,10 @@ do_final() {
 	say; say "### RESULT"
 	acceptance_table
 	if [ "${ROUTER_BAD:-0}" -gt 0 ]; then
-		say "ROUTER ACCEPTANCE INCOMPLETE: $ROUTER_BAD criteria are not accepted (FAIL, UNVERIFIED or NOT TESTED). RC3 is wired and in operation (mode german, guard german), but this run is NOT a successful acceptance."
+		say "ROUTER ACCEPTANCE INCOMPLETE: $ROUTER_BAD criteria are not accepted (FAIL, UNVERIFIED or NOT TESTED). RC3 is wired and in operation (mode exit, guard exit), but this run is NOT a successful acceptance."
 		_incomplete=1
 	else
-		say "ROUTER ACCEPTANCE COMPLETE: every router criterion has a PASS line. RC3 is wired, integrated and in operation: mode german, guard german, hardware switch declared '$HW_SWITCH'."
+		say "ROUTER ACCEPTANCE COMPLETE: every router criterion has a PASS line. RC3 is wired, integrated and in operation: mode exit, guard exit, hardware switch declared '$HW_SWITCH'."
 		_incomplete=0
 	fi
 	if [ "$_incomplete" -ne 0 ]; then
@@ -731,7 +731,7 @@ do_final() {
 do_recover() {
 	stage_up
 	confirm RECOVER "RECOVERY on the router: removes test faults, starts tailscaled if needed, 'tsem reapply', 'tsem tick' until an exit node is active." \
-		"It NEVER runs 'tsem set direct' and never removes a chain, rule or module: with mode german the LAN stays BLOCKED if no exit node works." || return 2
+		"It NEVER runs 'tsem set direct' and never removes a chain, rule or module: with mode exit the LAN stays BLOCKED if no exit node works." || return 2
 	run_logged recover
 }
 do_repair() {

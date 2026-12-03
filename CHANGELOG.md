@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.4.0
+
+Changed (breaking for scripts and dashboards that read the mode)
+- **The exit-node mode is now called `exit` everywhere; `german` is gone as a name.** It is `exit` in `tsem status` and `--json` (`mode`, `guard`), in the ubus/API `set_mode` argument, in the intent file, the firewall rule marker (`tsem:exit`), the GUI, the MQTT state, the Home Assistant sensor value and the select. Reason: the mode is "all traffic through the exit node", the country was never part of it.
+- **Compatibility, so nothing goes BLOCKED by the update:** an intent file written by 1.3.x (`mode=german`) is still read and rewritten as `exit` on the next change; `tsem set german`, `--if-mode german,...`, `set_mode` with `german`, `setup.sh --german`, `install.sh --initial-mode german`, a hardware state file with `german`, a stored DIRECT return mode or serve "previous mode" of `german` are all accepted as `exit`; a live firewall chain still marked `tsem:german` is read as the exit guard until the next apply replaces it. The Home Assistant integration reads `german` from a 1.3.x router as `exit`.
+- **Not renamed on purpose:** the MQTT command topic `<base>/cmd/german` and the entity id `german_internet` (existing Home Assistant entities and automations keep working); the mode select `<base>/cmd/mode` takes the visible names EXIT, SPLIT, DIRECT, BLOCKED as before.
+- **Downgrade:** a 1.3.x router cannot read an intent file written by 1.4.0 (`mode=exit` is unknown to it, so it would treat the router as BLOCKED, never DIRECT). Before going back to 1.3.x run `tsem set direct`, install the old version, then choose the mode again.
+- **Home Assistant integration 1.4.0 needs router 1.4.0** (it sends `exit`).
+
+Added
+- **Home Assistant: a *Mode* select** (`select.<device>_mode`) with the options `exit`, `split`, `direct`, `blocked` (same values as the *Operating mode* sensor). It shows the desired mode; the attributes `reached` and `state` show what was verified. `direct` sends the confirmation like the switch does. BLOCKED counts as reached when the guard really is closed.
+
 ## 1.3.2
 
 Changed

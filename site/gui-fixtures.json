@@ -307,7 +307,7 @@
       "version": "1.3.0",
       "intent": "ok",
       "intent_reason": "ok",
-      "mode": "german",
+      "mode": "exit",
       "state": "CONNECTING_PRIMARY",
       "desired_guard": "blocked",
       "guard": "blocked",
@@ -430,7 +430,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY"
@@ -444,7 +444,7 @@
       "version=1.3.0",
       "intent=ok",
       "intent_reason=ok",
-      "mode=german",
+      "mode=exit",
       "state=CONNECTING_PRIMARY",
       "desired_guard=blocked",
       "guard=blocked",
@@ -522,7 +522,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015"
+      "2 exit auto cli 1790000015"
      ]
     },
     "subnets": {
@@ -603,10 +603,10 @@
       "version": "1.3.0",
       "intent": "ok",
       "intent_reason": "ok",
-      "mode": "german",
+      "mode": "exit",
       "state": "PRIMARY_ACTIVE",
-      "desired_guard": "german",
-      "guard": "german",
+      "desired_guard": "exit",
+      "guard": "exit",
       "kill_switch_active": true,
       "leak_risk": false,
       "exit_node": "100.64.0.10",
@@ -726,7 +726,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -742,10 +742,10 @@
       "version=1.3.0",
       "intent=ok",
       "intent_reason=ok",
-      "mode=german",
+      "mode=exit",
       "state=PRIMARY_ACTIVE",
-      "desired_guard=german",
-      "guard=german",
+      "desired_guard=exit",
+      "guard=exit",
       "kill_switch_active=true",
       "leak_risk=false",
       "exit_node=100.64.0.10",
@@ -820,7 +820,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015"
+      "2 exit auto cli 1790000015"
      ]
     },
     "subnets": {
@@ -907,10 +907,10 @@
       "version": "1.3.0",
       "intent": "ok",
       "intent_reason": "ok",
-      "mode": "german",
+      "mode": "exit",
       "state": "SECONDARY_ACTIVE",
-      "desired_guard": "german",
-      "guard": "german",
+      "desired_guard": "exit",
+      "guard": "exit",
       "kill_switch_active": true,
       "leak_risk": false,
       "exit_node": "100.64.0.11",
@@ -1030,7 +1030,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -1052,10 +1052,10 @@
       "version=1.3.0",
       "intent=ok",
       "intent_reason=ok",
-      "mode=german",
+      "mode=exit",
       "state=SECONDARY_ACTIVE",
-      "desired_guard=german",
-      "guard=german",
+      "desired_guard=exit",
+      "guard=exit",
       "kill_switch_active=true",
       "leak_risk=false",
       "exit_node=100.64.0.11",
@@ -1130,7 +1130,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015"
+      "2 exit auto cli 1790000015"
      ]
     },
     "subnets": {
@@ -1217,7 +1217,7 @@
       "version": "1.3.0",
       "intent": "ok",
       "intent_reason": "ok",
-      "mode": "german",
+      "mode": "exit",
       "state": "BLOCKED",
       "desired_guard": "blocked",
       "guard": "blocked",
@@ -1340,7 +1340,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -1367,7 +1367,7 @@
       "version=1.3.0",
       "intent=ok",
       "intent_reason=ok",
-      "mode=german",
+      "mode=exit",
       "state=BLOCKED",
       "desired_guard=blocked",
       "guard=blocked",
@@ -1445,7 +1445,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015"
+      "2 exit auto cli 1790000015"
      ]
     },
     "subnets": {
@@ -1526,10 +1526,10 @@
       "version": "1.3.0",
       "intent": "ok",
       "intent_reason": "ok",
-      "mode": "german",
+      "mode": "exit",
       "state": "PRIMARY_ACTIVE",
-      "desired_guard": "german",
-      "guard": "german",
+      "desired_guard": "exit",
+      "guard": "exit",
       "kill_switch_active": true,
       "leak_risk": false,
       "exit_node": "100.64.0.10",
@@ -1649,7 +1649,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -1681,10 +1681,10 @@
       "version=1.3.0",
       "intent=ok",
       "intent_reason=ok",
-      "mode=german",
+      "mode=exit",
       "state=PRIMARY_ACTIVE",
-      "desired_guard=german",
-      "guard=german",
+      "desired_guard=exit",
+      "guard=exit",
       "kill_switch_active=true",
       "leak_risk=false",
       "exit_node=100.64.0.10",
@@ -1759,7 +1759,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015"
+      "2 exit auto cli 1790000015"
      ]
     },
     "subnets": {
@@ -1848,8 +1848,8 @@
       "intent_reason": "ok",
       "mode": "split",
       "state": "PRIMARY_ACTIVE",
-      "desired_guard": "german",
-      "guard": "german",
+      "desired_guard": "exit",
+      "guard": "exit",
       "kill_switch_active": true,
       "leak_risk": false,
       "exit_node": "100.64.0.10",
@@ -1969,7 +1969,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -2014,8 +2014,8 @@
       "intent_reason=ok",
       "mode=split",
       "state=PRIMARY_ACTIVE",
-      "desired_guard=german",
-      "guard=german",
+      "desired_guard=exit",
+      "guard=exit",
       "kill_switch_active=true",
       "leak_risk=false",
       "exit_node=100.64.0.10",
@@ -2090,7 +2090,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015",
+      "2 exit auto cli 1790000015",
       "3 split auto cli 1790000525"
      ]
     },
@@ -2301,7 +2301,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -2424,7 +2424,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015",
+      "2 exit auto cli 1790000015",
       "3 split auto cli 1790000525",
       "4 direct auto cli 1790000575"
      ]
@@ -2636,7 +2636,7 @@
      "ok": true,
      "events": [
       "Mon Sep 21 14:13:20 2026 user.notice tsem: set direct requested by source=cli changed=1 apply_rc=0 wait=0",
-      "Mon Sep 21 14:13:35 2026 user.notice tsem: set german requested by source=cli changed=1 apply_rc=0 wait=0",
+      "Mon Sep 21 14:13:35 2026 user.notice tsem: set exit requested by source=cli changed=1 apply_rc=0 wait=0",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe primary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:35 2026 user.notice tsem: probe secondary: reachable, not selected (tailscale ping only, no egress proof)",
       "Mon Sep 21 14:13:40 2026 user.notice tsem: state BLOCKED -> CONNECTING_PRIMARY",
@@ -2760,7 +2760,7 @@
       "TSEM_BACKOFF_MAX=300",
       "-- intent journal (last 10)",
       "1 direct auto cli 1790000000",
-      "2 german auto cli 1790000015",
+      "2 exit auto cli 1790000015",
       "3 split auto cli 1790000525",
       "4 direct auto cli 1790000575",
       "5 blocked auto cli 1790000595"
@@ -2837,19 +2837,19 @@
   }
  ],
  "actions": {
-  "set_mode_german": {
+  "set_mode_exit": {
    "ok": true,
-   "requested": "german",
+   "requested": "exit",
    "rc": 0,
    "message": "tsem: state BLOCKED -> CONNECTING_PRIMARY\ntsem: probe primary: egress ok (mock)\ntsem: state CONNECTING_PRIMARY -> PRIMARY_ACTIVE",
    "status": {
     "version": "1.3.0",
     "intent": "ok",
     "intent_reason": "ok",
-    "mode": "german",
+    "mode": "exit",
     "state": "PRIMARY_ACTIVE",
-    "desired_guard": "german",
-    "guard": "german",
+    "desired_guard": "exit",
+    "guard": "exit",
     "kill_switch_active": true,
     "leak_risk": false,
     "exit_node": "100.64.0.10",
@@ -2921,8 +2921,8 @@
     "intent_reason": "ok",
     "mode": "split",
     "state": "PRIMARY_ACTIVE",
-    "desired_guard": "german",
-    "guard": "german",
+    "desired_guard": "exit",
+    "guard": "exit",
     "kill_switch_active": true,
     "leak_risk": false,
     "exit_node": "100.64.0.10",

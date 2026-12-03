@@ -23,7 +23,7 @@ _mock_ev() {
 }
 
 be_guard_set() {
-	case $1 in open | german | blocked) ;; *) return 1 ;; esac
+	case $1 in open | exit | blocked) ;; *) return 1 ;; esac
 	[ ! -e "$TSEM_MOCK_DIR/fail_guard" ] || { _mock_ev guard-fail "$1"; return 1; }
 	_mock_ev guard "$1"
 	echo "$1" >"$TSEM_MOCK_DIR/guard"
@@ -45,7 +45,7 @@ be_guard_get() {
 	[ ! -e "$TSEM_MOCK_DIR/drift_guard" ] || { echo inconsistent; return 0; }
 	_mg=$(cat "$TSEM_MOCK_DIR/guard" 2>/dev/null || echo none)
 	# a closed guard built for the other scope is inconsistent (the real backend compares the rules with the wanted scope)
-	case $_mg in german | blocked) [ "$(cat "$TSEM_MOCK_DIR/scope" 2>/dev/null)" = "$(_mock_scope_want)" ] || { echo inconsistent; return 0; } ;; esac
+	case $_mg in exit | blocked) [ "$(cat "$TSEM_MOCK_DIR/scope" 2>/dev/null)" = "$(_mock_scope_want)" ] || { echo inconsistent; return 0; } ;; esac
 	echo "$_mg"
 }
 

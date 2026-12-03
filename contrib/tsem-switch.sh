@@ -7,7 +7,7 @@
 # Calling convention (community-documented, NOT confirmed by GL.iNet): the firmware's switch handler runs the
 # script selected as the toggle-button function from /etc/gl-switch.d/ and passes the position as the first
 # argument (on|off); some firmware versions define it as the variable `action` instead. This hook therefore
-# accepts, in this order, $1, $action, $ACTION as on|off|1|0|true|false|german|direct and does NOTHING for anything
+# accepts, in this order, $1, $action, $ACTION as on|off|1|0|true|false|exit|direct and does NOTHING for anything
 # else (fail-safe: an unknown input never changes the state; OpenWrt "pressed"/"released" button events are ignored).
 #
 # Trace mode: `echo trace > /etc/tsem/hook.mode` logs the arguments/environment names
@@ -24,7 +24,7 @@ if [ -r "$MODE_FILE" ] && [ "$(head -n 1 "$MODE_FILE" 2>/dev/null)" = trace ]; t
 fi
 
 case $arg in
-on | ON | 1 | true | german | exit) mode=german ;;
+on | ON | 1 | true | german | exit) mode=exit ;;
 off | OFF | 0 | false | split | direct) mode=split ;;
 *)
 	logger -t tsem-hook "ignored unknown switch argument '$arg'"
@@ -36,7 +36,7 @@ esac
 #  - hw_event  (tmpfs): the position reported since this boot  -> `tsem status` hw_source=event
 #  - hw_last   (flash, rewritten only when the position changes): survives a reboot -> hw_source=persisted
 #    (a position from before the boot may be outdated: the switch can move while the router is off)
-case $mode in german) _hw=on ;; *) _hw=off ;; esac
+case $mode in exit) _hw=on ;; *) _hw=off ;; esac
 _hwd=${TSEM_RUN_DIR:-/var/run/tsem}
 _now=$(date +%s)
 mkdir -p "$_hwd" 2>/dev/null && printf '%s %s\n' "$_now" "$_hw" >"$_hwd/hw_event.new" 2>/dev/null && mv -f "$_hwd/hw_event.new" "$_hwd/hw_event" 2>/dev/null

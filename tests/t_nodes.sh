@@ -10,7 +10,7 @@ _good() { rm -f "$TSEM_MOCK_DIR/node_bad/$1"; }
 
 test_node_failing_identity_is_never_selected() {
 	_names; _bad "$P1"
-	go_german 16
+	go_exit 16
 	assert_eq state SECONDARY_ACTIVE "$(st state)"
 	assert_eq exit "$P2" "$(mexit)"
 	assert_never_open_after 0
@@ -18,7 +18,7 @@ test_node_failing_identity_is_never_selected() {
 
 test_both_nodes_failing_identity_means_blocked_never_direct() {
 	_names; _bad "$P1"; _bad "$P2"
-	go_german 16
+	go_exit 16
 	assert_eq state BLOCKED "$(st state)"
 	assert_eq guard blocked "$(guard)"
 	assert_eq exit none "$(mexit)"
@@ -27,7 +27,7 @@ test_both_nodes_failing_identity_means_blocked_never_direct() {
 
 test_identity_returns_then_primary_is_used_again() {
 	_names; _bad "$P1"
-	go_german 16
+	go_exit 16
 	assert_eq secondary SECONDARY_ACTIVE "$(st state)"
 	_good "$P1"
 	export TSEM_NOW=$((TSEM_NOW + 400)) # backoff and dwell expired
@@ -37,17 +37,17 @@ test_identity_returns_then_primary_is_used_again() {
 
 test_active_node_that_stops_matching_is_dropped() {
 	_names
-	go_german 16
+	go_exit 16
 	assert_eq start PRIMARY_ACTIVE "$(st state)"
 	_bad "$P1" # the IP now belongs to another machine / lost its exit-node approval
 	tk 12
 	assert_eq failover SECONDARY_ACTIVE "$(st state)"
-	assert_never_open_after "$(ev_line 'guard german' first)"
+	assert_never_open_after "$(ev_line 'guard exit' first)"
 }
 
 test_status_unavailable_with_names_is_blocked() {
 	_names
-	go_german 16
+	go_exit 16
 	mflag scan_fail
 	tk 14
 	assert_eq state BLOCKED "$(st state)"
@@ -56,7 +56,7 @@ test_status_unavailable_with_names_is_blocked() {
 
 test_without_names_the_identity_check_is_skipped_and_reported() {
 	mflag scan_fail # would break every named setup; must not matter without names
-	go_german 16
+	go_exit 16
 	assert_eq state PRIMARY_ACTIVE "$(st state)"
 	_o=$(tsem verify-nodes)
 	assert_contains warn "WARN primary" "$_o"
@@ -74,9 +74,9 @@ test_verify_nodes_reports_pass_and_fail_with_exit_code() {
 	assert_rc "no primary" 1 env TSEM_PRIMARY= TSEM_PRIMARY_NAME= "$SH" "$ROOT/src/usr/sbin/tsem" verify-nodes
 }
 
-test_missing_primary_refuses_german_and_changes_nothing() {
+test_missing_primary_refuses_exit_and_changes_nothing() {
 	_before=$(isum)
-	assert_rc refused 2 env TSEM_PRIMARY= "$SH" "$ROOT/src/usr/sbin/tsem" set german --no-wait
+	assert_rc refused 2 env TSEM_PRIMARY= "$SH" "$ROOT/src/usr/sbin/tsem" set exit --no-wait
 	assert_eq intent "$_before" "$(isum)"
 	assert_eq guard none "$(guard)"
 }
@@ -84,14 +84,14 @@ test_missing_primary_refuses_german_and_changes_nothing() {
 test_invalid_exit_node_ip_in_config_is_ignored_not_guessed() {
 	unset TSEM_PRIMARY
 	printf 'TSEM_PRIMARY=100.64.0\nTSEM_PRIMARY_NAME=exit-a\n' >"$T/c.conf"
-	assert_rc refused 2 env TSEM_CONF="$T/c.conf" "$SH" "$ROOT/src/usr/sbin/tsem" set german --no-wait
+	assert_rc refused 2 env TSEM_CONF="$T/c.conf" "$SH" "$ROOT/src/usr/sbin/tsem" set exit --no-wait
 	assert_eq guard none "$(guard)"
 }
 
 test_exit_set_failure_never_falls_back_to_direct() {
 	_names
 	mflag fail_exit
-	tsem set german --no-wait >/dev/null 2>&1
+	tsem set exit --no-wait >/dev/null 2>&1
 	tk 8
 	assert_eq state ERROR "$(st state)"
 	assert_eq guard blocked "$(guard)"
@@ -290,7 +290,7 @@ set --exit-node=" "$(cat "$T/ts-calls/calls")"
 test_interval_follows_the_state() {
 	tsem set direct --no-wait >/dev/null 2>&1
 	assert_eq direct "60 direct" "$(tsem interval)"
-	tsem set german --no-wait >/dev/null 2>&1
+	tsem set exit --no-wait >/dev/null 2>&1
 	assert_contains connecting "5 " "$(tsem interval)"
 	tk 8
 	assert_eq active "20 PRIMARY_ACTIVE" "$(tsem interval)"
@@ -307,7 +307,7 @@ test_interval_without_valid_intent_is_fast() {
 }
 
 test_interval_values_are_configurable_and_never_below_the_fast_one() {
-	go_german 16
+	go_exit 16
 	assert_eq custom "40 PRIMARY_ACTIVE" "$(TSEM_INTERVAL_STEADY=40 tsem interval)"
 	assert_eq clamp "10 PRIMARY_ACTIVE" "$(TSEM_INTERVAL=10 TSEM_INTERVAL_STEADY=2 tsem interval)"
 }
@@ -317,7 +317,7 @@ test_daemon_sleeps_the_adaptive_interval() {
 	mkdir -p "$T/bin"
 	printf '#!/bin/sh\necho "$1" >>"%s/sleeps"\n[ "$(wc -l <"%s/sleeps")" -ge 2 ] && kill -TERM "$PPID"\nexit 0\n' "$T" "$T" >"$T/bin/sleep"
 	chmod +x "$T/bin/sleep"
-	go_german 16
+	go_exit 16
 	PATH="$T/bin:$PATH" "$SH" "$ROOT/src/usr/sbin/tsem" daemon >/dev/null 2>&1 || true
 	assert_eq sleeps "20
 20" "$(cat "$T/sleeps")"
@@ -326,7 +326,7 @@ test_daemon_sleeps_the_adaptive_interval() {
 # --- boot failure --------------------------------------------------------------------
 
 test_boot_failure_is_an_error_state_and_a_leak_risk() {
-	tsem set german --no-wait >/dev/null 2>&1
+	tsem set exit --no-wait >/dev/null 2>&1
 	mflag fail_guard
 	assert_rc boot-fails 1 tsem boot
 	assert_eq state ERROR "$(st state)"
@@ -337,7 +337,7 @@ test_boot_failure_is_an_error_state_and_a_leak_risk() {
 }
 
 test_boot_failure_never_opens_the_guard() {
-	tsem set german --no-wait >/dev/null 2>&1
+	tsem set exit --no-wait >/dev/null 2>&1
 	mflag fail_guard
 	tsem boot >/dev/null 2>&1
 	tk 3
@@ -384,7 +384,7 @@ test_firewall_include_and_hotplug_reapply_without_opening() {
 }
 
 test_saving_unchanged_exit_nodes_does_not_restart_the_verification() {
-	_names; go_german 16
+	_names; go_exit 16
 	assert_eq active PRIMARY_ACTIVE "$(st state)"
 	tsem config set TSEM_PRIMARY="$P1" TSEM_PRIMARY_NAME=exit-a TSEM_SECONDARY="$P2" TSEM_SECONDARY_NAME=exit-b >/dev/null 2>&1 || fail "config set failed"
 	assert_eq "unchanged values keep the exit node" PRIMARY_ACTIVE "$(st state)"

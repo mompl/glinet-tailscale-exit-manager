@@ -327,8 +327,8 @@ class Env:
         out = self.tsem("status").stdout
         return dict(l.split("=", 1) for l in out.splitlines() if "=" in l)
 
-    def go_german(self, maxticks=14):
-        self.tsem("set", "german", "--no-wait", "--source", "test")
+    def go_exit(self, maxticks=14):
+        self.tsem("set", "exit", "--no-wait", "--source", "test")
         for _ in range(maxticks):
             if self.status()["state"] in ("PRIMARY_ACTIVE", "SECONDARY_ACTIVE"):
                 return
@@ -438,22 +438,22 @@ def s_direct_baseline(e):
     check("TSEM_FWD" in e.iptc("-S") and "tsem:open" in e.iptc("-S", "TSEM_FWD"), "open chain present")
 
 
-def s_german_active_tunnel_only(e):
-    e.go_german()
+def s_exit_active_tunnel_only(e):
+    e.go_exit()
     st = e.status()
-    check(st["state"] == "PRIMARY_ACTIVE" and st["guard"] == "german" and st["leak_risk"] == "false", str(st))
+    check(st["state"] == "PRIMARY_ACTIVE" and st["guard"] == "exit" and st["leak_risk"] == "false", str(st))
     check(e.client("udp") == "TUN" and e.client("tcp") == "TUN", "GERMAN must use the tunnel path")
     check(e.client("udp", "10.20.0.1", 9001) == "ROUTER", "management access must stay")
     check(e.client("udp", P1) == "TUN", "tailnet reachable")
 
 
-def s_transition_direct_to_german_no_leak(e):
+def s_transition_direct_to_exit_no_leak(e):
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check(e.client() == "WAN", "precondition")
     m = LeakMonitor(e)
     m.start()
     time.sleep(0.2)
-    e.tsem("set", "german", "--no-wait", "--source", "hw", check_rc=True)
+    e.tsem("set", "exit", "--no-wait", "--source", "hw", check_rc=True)
     t0 = time.monotonic()
     for _ in range(14):
         e.tick()
@@ -467,8 +467,8 @@ def s_transition_direct_to_german_no_leak(e):
 
 
 def s_layer1_alone_stops_leak_when_firewall_is_flushed(e):
-    e.go_german()
-    e.tsem("set", "german", "--no-wait")
+    e.go_exit()
+    e.tsem("set", "exit", "--no-wait")
     # fw3 reload / hostile flush: no netfilter protection at all, policy ACCEPT
     e.iptc("-F", "FORWARD")
     e.iptc("-P", "FORWARD", "ACCEPT")
@@ -478,7 +478,7 @@ def s_layer1_alone_stops_leak_when_firewall_is_flushed(e):
 
 
 def s_layer2_alone_stops_leak_when_rules_are_gone(e):
-    e.go_german()
+    e.go_exit()
     for prio in (5280, 5290):
         e.ip(e.R, "rule", "del", "iif", "br-lan", "priority", str(prio))
     e.ip(e.R, "route", "del", "default", "table", "52")
@@ -486,14 +486,14 @@ def s_layer2_alone_stops_leak_when_rules_are_gone(e):
 
 
 def s_accept_rules_cannot_bypass(e):
-    e.go_german()
+    e.go_exit()
     e.iptc("-I", "FORWARD", "1", "-j", "ACCEPT")  # some other tool inserts ACCEPT-all in front
     e.ip(e.R, "route", "del", "default", "table", "52")
     check(e.client() is None, "an ACCEPT rule in front must not leak (layer 1 still blocks)")
     st = e.status()
     check(st["guard"] == "inconsistent" and st["leak_risk"] == "true", "hook displacement must be reported: " + str(st))
     e.tick()
-    check(e.status()["guard"] in ("german", "blocked"), "tick must restore hook position 1")
+    check(e.status()["guard"] in ("exit", "blocked"), "tick must restore hook position 1")
     check(e.iptc("-S", "FORWARD").splitlines()[1] == "-A FORWARD -j TSEM_FWD", "hook is first rule again")
 
 
@@ -504,14 +504,14 @@ def s_established_flow_does_not_bypass(e):
     e.C.spawn(held_tcp, INTERNET, ctl_r, res_w)
     kind, first = pickle.loads(os.read(res_r, 4096))
     check(first == "WAN", "established flow should start on the WAN path, got %r" % (first,))
-    e.tsem("set", "german", "--no-wait", check_rc=True)
+    e.tsem("set", "exit", "--no-wait", check_rc=True)
     os.write(ctl_w, b"g")
     kind, second = pickle.loads(os.read(res_r, 4096))
     check(second is None, "ESTABLISHED flow kept working through the WAN after switching to GERMAN: %r" % (second,))
 
 
 def s_tailscaled_dead_blocks(e):
-    e.go_german()
+    e.go_exit()
     e.flag("ts_dead")
     e.ip(e.R, "route", "del", "default", "table", "52")
     e.ip(e.R, "rule", "del", "priority", "5270")  # tailscaled removes its rules when it exits
@@ -524,7 +524,7 @@ def s_control_and_management_in_all_states(e):
         if label == "direct":
             e.tsem("set", "direct", "--no-wait", check_rc=True)
         elif label == "active":
-            e.go_german()
+            e.go_exit()
         else:
             e.flag("egress_down_all")
             e.flag("ping_all_down")
@@ -535,7 +535,7 @@ def s_control_and_management_in_all_states(e):
 
 
 def s_failover_with_no_leak(e):
-    e.go_german()
+    e.go_exit()
     m = LeakMonitor(e)
     m.start()
     t0 = time.monotonic()
@@ -554,7 +554,7 @@ def s_failover_with_no_leak(e):
 
 
 def s_both_down_blocked_then_recovers(e):
-    e.go_german()
+    e.go_exit()
     m = LeakMonitor(e)
     m.start()
     t0 = time.monotonic()
@@ -577,7 +577,7 @@ def s_both_down_blocked_then_recovers(e):
 
 
 def s_firewall_reload(e):
-    e.go_german()
+    e.go_exit()
     m = LeakMonitor(e)
     m.start()
     t0 = time.monotonic()
@@ -588,21 +588,21 @@ def s_firewall_reload(e):
     check(st["leak_risk"] == "true" and st["guard"] == "inconsistent", "drift must be visible: " + str(st))
     e.tsem("reapply", check_rc=True)  # what the firewall include / tick does
     st = e.status()
-    check(st["guard"] == "german" and st["leak_risk"] == "false", "reapply must restore: " + str(st))
+    check(st["guard"] == "exit" and st["leak_risk"] == "false", "reapply must restore: " + str(st))
     m.stop = True
     m.join()
     check(not m.leaks_since(t0), "WAN leak during firewall reload: %r" % m.leaks_since(t0)[:3])
 
 
 def s_firewall_reload_repaired_by_tick(e):
-    e.go_german()
+    e.go_exit()
     e.iptc("-F", "FORWARD")
     e.tick()
-    check(e.status()["guard"] == "german", "tick must repair a flushed FORWARD chain")
+    check(e.status()["guard"] == "exit", "tick must repair a flushed FORWARD chain")
 
 
 def s_reboot_fail_closed_then_recovers(e):
-    e.go_german()
+    e.go_exit()
     # simulate a fresh kernel: all netfilter state, our rules and the tunnel route are gone
     e.iptc("-F")
     for c in ("FORWARD",):
@@ -615,7 +615,7 @@ def s_reboot_fail_closed_then_recovers(e):
     subprocess.run(["rm", "-rf", e.env["TSEM_RUN_DIR"]])  # tmpfs is gone, intent (flash) stays
     r = e.tsem("boot", check_rc=True)
     st = e.status()
-    check(st["guard"] == "blocked" and st["mode"] == "german", "boot must be fail-closed: " + str(st))
+    check(st["guard"] == "blocked" and st["mode"] == "exit", "boot must be fail-closed: " + str(st))
     check(e.client() is None, "no traffic may pass between boot and the first verified node")
     for _ in range(14):
         e.tick()
@@ -625,7 +625,7 @@ def s_reboot_fail_closed_then_recovers(e):
 
 
 def s_wan_change(e):
-    e.go_german()
+    e.go_exit()
     e.ip(e.R, "route", "replace", "default", "via", "192.0.2.1", "dev", "apclix0", "metric", "50")
     e.ip(e.R, "route", "del", "default", "via", "192.0.2.1", "dev", "apclix0", "metric", "0", check_rc=False)
     e.tsem("reapply", check_rc=True)
@@ -634,7 +634,7 @@ def s_wan_change(e):
 
 
 def s_idempotent_apply(e):
-    e.go_german()
+    e.go_exit()
     def snap():
         return (e.iptc("-S", "TSEM_FWD"), e.iptc("-S", "FORWARD"), e.ip(e.R, "rule", "show").stdout, e.iptc("-t", "nat", "-S", "PREROUTING"))
     before = snap()
@@ -646,7 +646,7 @@ def s_idempotent_apply(e):
 
 
 def s_dns_redirect(e):
-    e.go_german()
+    e.go_exit()
     check(e.client("udp", "203.0.113.53", 53) == "DNS-TUN", "DNS to a resolver goes through the tunnel")
     e.flag("egress_down_all")
     e.flag("ping_all_down")
@@ -655,7 +655,7 @@ def s_dns_redirect(e):
 
 
 def s_dns_redirect_forces_all_client_dns(e):
-    e.go_german()
+    e.go_exit()
     # client asks a random public resolver; it must end up at the configured resolver via the tunnel
     r = e.client("udp", "8.8.8.8", 53)
     check(r == "DNS-TUN", "client DNS to 8.8.8.8 must be redirected through the tunnel, got %r" % (r,))
@@ -664,10 +664,10 @@ def s_dns_redirect_forces_all_client_dns(e):
 
 
 def s_set_direct_restores_and_teardown_removes_everything(e):
-    e.go_german()
+    e.go_exit()
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check(e.client() == "WAN", "DIRECT restored")
-    e.go_german()
+    e.go_exit()
     e.tsem("teardown", check_rc=True)
     check("TSEM" not in e.iptc("-S"), "no TSEM chains after teardown")
     check("5280" not in e.ip(e.R, "rule", "show").stdout and "5290" not in e.ip(e.R, "rule", "show").stdout, "no ip rules after teardown")
@@ -684,26 +684,26 @@ def s_stray_deny_rule_from_an_older_release_is_removed(e):
     e.tsem("tick")
     check("blackhole" not in e.ip(e.R, "rule", "show").stdout, "the stray rule must be gone after DIRECT is applied")
     check(e.client() == "WAN", "DIRECT must reach the WAN again")
-    e.go_german()
+    e.go_exit()
     e.ip(e.R, "rule", "add", "iif", "br-lan", "priority", "5280", "blackhole")
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check(e.client() == "WAN" and "blackhole" not in e.ip(e.R, "rule", "show").stdout, "stray rule removed when leaving the protected mode too")
 
 
 def s_selftest(e):
-    e.go_german()
+    e.go_exit()
     out = e.tsem("selftest").stdout
     check("FAIL" not in out, "selftest reported FAIL:\n" + out)
     check("rule-order" in out and "PASS rule-order" in out, "rule order check: " + out)
 
 
 def s_guard_rule_text_is_stable(e):
-    e.go_german()
+    e.go_exit()
     rules = e.iptc("-S", "TSEM_FWD")
     rules = rules.replace('"', "")
-    for needle in ("-A TSEM_FWD -i br-lan -o tailscale0 -j RETURN", "-A TSEM_FWD -i br-lan -o br-lan -j RETURN", "--comment tsem:german"):
+    for needle in ("-A TSEM_FWD -i br-lan -o tailscale0 -j RETURN", "-A TSEM_FWD -i br-lan -o br-lan -j RETURN", "--comment tsem:exit"):
         check(needle in rules, "missing rule: " + needle + "\n" + rules)
-    check("-d" not in rules.replace("-A TSEM_FWD", ""), "german rules must not contain destination filters")
+    check("-d" not in rules.replace("-A TSEM_FWD", ""), "exit rules must not contain destination filters")
 
 
 # ---- router-own traffic (RC2): OUTPUT guard ------------------------------------
@@ -719,15 +719,15 @@ def s_router_own_open_in_direct(e):
 
 
 def s_router_own_goes_through_tunnel_when_active(e):
-    e.go_german()
+    e.go_exit()
     check(e.r_udp() == "TUN", "router traffic must use the tunnel: %r" % e.r_udp())
     check(e.r_udp(port=53) == "DNS-TUN", "router DNS must use the tunnel")
-    check(e.status()["guard"] == "german" and e.status()["leak_risk"] == "false", str(e.status()))
+    check(e.status()["guard"] == "exit" and e.status()["leak_risk"] == "false", str(e.status()))
 
 
 def s_router_own_blocked_when_no_exit_route(e):
     """Both exit nodes down AND no tunnel default route: nothing router-own may reach the WAN, except the documented exceptions."""
-    e.go_german()
+    e.go_exit()
     e.flag("egress_down_all")
     e.flag("ping_all_down")
     e.tick(14)
@@ -760,7 +760,7 @@ def s_f01_blocked_router_cannot_use_the_tunnel_default_route(e):
     """F01/F02 (hardware t03_both_down): in BLOCKED the exit node stayed selected, so tailscale's default route
     in table 52 stayed and router-own HTTPS still got out through the tunnel of a node declared unusable.
     The route is NOT removed by the test harness here: tsem itself must clear the exit node."""
-    e.go_german()
+    e.go_exit()
     # control: with a working exit node the router really uses the tunnel (proves the probe can see the tunnel path)
     check(e.r_udp() == "TUN" and e.r_tcp() == "TUN", "control: router traffic goes through the tunnel while active")
     check(tunnel_default_routes(e) != "", "control: the tunnel default route exists while active")
@@ -793,7 +793,7 @@ def s_f01_blocked_router_cannot_use_the_tunnel_default_route(e):
 
 
 def s_f01_explicit_blocked_mode_clears_the_exit_node(e):
-    e.go_german()
+    e.go_exit()
     e.tsem("set", "blocked", "--no-wait", check_rc=True)
     st = e.status()
     check(st["state"] == "BLOCKED" and st["exit_node"] == "none", str(st))
@@ -807,13 +807,13 @@ def s_f01_explicit_blocked_mode_clears_the_exit_node(e):
 def s_f01_exit_node_that_cannot_be_cleared_never_opens_the_wan(e):
     """If tailscaled refuses to clear the exit node, the result is an ERROR with a closed guard. The router may still
     reach the Internet through the (unusable) exit node's tunnel, but NEVER through the WAN, and clients stay blocked."""
-    e.go_german()
+    e.go_exit()
     e.flag("egress_down_all")
     e.flag("ping_all_down")
     e.flag("set_fail")
     e.tick(14)
     st = e.status()
-    check(st["state"] == "ERROR" and st["guard"] in ("blocked", "german"), str(st))
+    check(st["state"] == "ERROR" and st["guard"] in ("blocked", "exit"), str(st))
     check(e.client() is None and e.client("tcp") is None, "client traffic must stay blocked")
     check(e.r_udp() != "WAN" and e.r_tcp() != "WAN" and e.r_tcp(port=443) != "WAN", "router-own traffic reached the WAN")
 
@@ -832,24 +832,24 @@ def s_f03_router_own_dns_to_the_isp_resolver_is_redirected_through_the_tunnel(e)
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check(e.r_udp(ISP_DNS, 53) == "DNS-WAN", "control: DIRECT must leave router DNS alone (the ISP resolver answers over the WAN)")
     check(e.iptc("-t", "nat", "-S", "TSEM_DNS_OUT").count("DNAT") == 0, "no DNAT in DIRECT")
-    e.go_german()
+    e.go_exit()
     check(e.r_udp(ISP_DNS, 53) == "DNS-TUN", "GERMAN: a router-own query to the ISP resolver must end at the tunnel-side resolver, got %r" % (e.r_udp(ISP_DNS, 53),))
     check(e.r_udp("8.8.8.8", 53) == "DNS-TUN", "GERMAN: router-own query to any public resolver must be redirected too")
     rules = e.iptc("-t", "nat", "-S", "TSEM_DNS_OUT")
     check("-p tcp" in rules and "-p udp" in rules and "203.0.113.53" in rules, "udp and tcp must both be redirected:\n" + rules)
-    check(e.status()["guard"] == "german" and e.status()["leak_risk"] == "false", str(e.status()))
+    check(e.status()["guard"] == "exit" and e.status()["leak_risk"] == "false", str(e.status()))
 
 
 def s_f03_without_the_router_dns_redirect_the_isp_resolver_is_unreachable(e):
     """Negative control: this is the F03 failure itself (TSEM_DNS_ROUTER empty = the old behaviour)."""
     isp_dns(e)
-    e.go_german()
+    e.go_exit()
     check(e.r_udp(ISP_DNS, 53) is None, "without the redirect the ISP resolver must be unreachable from the exit node (F03 root cause)")
 
 
 def s_f03_router_dns_never_leaks_in_blocked_and_survives_failover(e):
     isp_dns(e)
-    e.go_german()
+    e.go_exit()
     m = RouterMonitor(e)
     m.start()
     t0 = time.monotonic()
@@ -880,7 +880,7 @@ def s_f03_router_dns_never_leaks_in_blocked_and_survives_failover(e):
 def s_f03_underlay_marked_dns_and_tailnet_dns_are_not_redirected(e):
     """tailscaled's own marked sockets keep their own policy; MagicDNS (tailnet address) is not touched."""
     isp_dns(e)
-    e.go_german()
+    e.go_exit()
     check(e.r_udp(ISP_DNS, 53, mark=0x80000) is None, "marked DNS stays blocked while TSEM_ALLOW_UNDERLAY_DNS=0 (not silently redirected)")
     check(e.r_udp(P1, 53) == "DNS-TUN", "a tailnet resolver is queried directly (no DNAT)")
     rules = e.iptc("-t", "nat", "-S", "TSEM_DNS_OUT")
@@ -888,12 +888,12 @@ def s_f03_underlay_marked_dns_and_tailnet_dns_are_not_redirected(e):
 
 
 def s_f03_router_dns_chain_is_repaired_removed_and_checked(e):
-    e.go_german()
-    check(e.status()["guard"] == "german", str(e.status()))
+    e.go_exit()
+    check(e.status()["guard"] == "exit", str(e.status()))
     e.iptc("-t", "nat", "-F", "TSEM_DNS_OUT")  # a firewall reload that dropped our rules
     check(e.status()["guard"] == "inconsistent", "a missing router DNS redirect must be reported: " + e.status()["guard"])
     e.tick(2)
-    check(e.status()["guard"] == "german" and "DNAT" in e.iptc("-t", "nat", "-S", "TSEM_DNS_OUT"), "tick must repair the router DNS redirect")
+    check(e.status()["guard"] == "exit" and "DNAT" in e.iptc("-t", "nat", "-S", "TSEM_DNS_OUT"), "tick must repair the router DNS redirect")
     e.tsem("teardown", check_rc=True)
     check("TSEM_DNS_OUT" not in e.iptc("-t", "nat", "-S"), "teardown must remove the router DNS chain and its hook")
 
@@ -901,7 +901,7 @@ def s_f03_router_dns_chain_is_repaired_removed_and_checked(e):
 def _fail_over_then_heal(e, derp_only):
     """Primary dies, the secondary takes over, the primary comes back (optionally only via DERP, ping exit code 1).
     Returns the number of simulated seconds until the controller is on the primary again (None = never)."""
-    e.go_german()
+    e.go_exit()
     e.flag("egress_down_" + P1)
     e.flag("ping_down_" + P1)
     for _ in range(20):
@@ -1005,7 +1005,7 @@ def s_f05_selftest_checks_the_boot_link(e):
 
 
 def s_router_ntp_exception_can_be_disabled(e):
-    e.go_german()
+    e.go_exit()
     no_tunnel_route(e)
     e.flag("egress_down_all")
     e.flag("ping_all_down")
@@ -1015,7 +1015,7 @@ def s_router_ntp_exception_can_be_disabled(e):
 
 
 def s_router_underlay_dns_exception_is_opt_in(e):
-    e.go_german()
+    e.go_exit()
     no_tunnel_route(e)
     e.flag("egress_down_all")
     e.flag("ping_all_down")
@@ -1029,7 +1029,7 @@ def s_router_own_no_leak_during_transitions(e):
     m = RouterMonitor(e)
     m.start()
     time.sleep(0.2)
-    e.tsem("set", "german", "--no-wait", "--source", "hw", check_rc=True)
+    e.tsem("set", "exit", "--no-wait", "--source", "hw", check_rc=True)
     t0 = time.monotonic()
     for _ in range(14):
         e.tick()
@@ -1057,7 +1057,7 @@ def s_router_own_no_leak_during_transitions(e):
 
 
 def s_router_firewall_reload_is_detected_and_repaired(e):
-    e.go_german()
+    e.go_exit()
     # fw3 reload: built-in chains are flushed
     e.iptc("-F", "FORWARD")
     e.iptc("-F", "OUTPUT")
@@ -1065,18 +1065,18 @@ def s_router_firewall_reload_is_detected_and_repaired(e):
     check(st["guard"] == "inconsistent" and st["leak_risk"] == "true", "missing OUTPUT/FORWARD hooks must be reported as a leak risk: " + str(st))
     e.tsem("reapply", check_rc=True)
     st = e.status()
-    check(st["guard"] == "german" and st["leak_risk"] == "false", str(st))
+    check(st["guard"] == "exit" and st["leak_risk"] == "false", str(st))
     no_tunnel_route(e)
     e.flag("egress_down_all")
     check(e.r_udp() is None and e.client() is None, "protection must be back after reapply")
 
 
 def s_router_out_chain_tamper_is_detected_and_repaired(e):
-    e.go_german()
+    e.go_exit()
     e.iptc("-I", "TSEM_OUT", "1", "-j", "RETURN")  # someone punches a hole
     check(e.status()["guard"] == "inconsistent", "tampered OUTPUT chain must be detected: " + str(e.status()))
     e.tick(2)
-    check(e.status()["guard"] == "german", "tick must repair the OUTPUT chain: " + str(e.status()))
+    check(e.status()["guard"] == "exit", "tick must repair the OUTPUT chain: " + str(e.status()))
     check("-A TSEM_OUT -j RETURN" not in e.iptc("-S", "TSEM_OUT"), "hole still present")
     # a foreign rule in front of our hook must be pushed back behind it
     e.iptc("-I", "OUTPUT", "1", "-j", "ACCEPT")
@@ -1085,8 +1085,8 @@ def s_router_out_chain_tamper_is_detected_and_repaired(e):
     check(e.iptc("-S", "OUTPUT").splitlines()[1].startswith("-A OUTPUT -j TSEM_OUT"), "OUTPUT hook must be first: " + e.iptc("-S", "OUTPUT"))
 
 
-def s_router_boot_with_german_intent_closes_router_and_clients(e):
-    e.go_german()
+def s_router_boot_with_exit_intent_closes_router_and_clients(e):
+    e.go_exit()
     e.iptc("-F")
     e.iptc("-X")
     for prio in (5280, 5290):
@@ -1100,12 +1100,12 @@ def s_router_boot_with_german_intent_closes_router_and_clients(e):
     n1 = len(open(cf).read().splitlines()) if os.path.exists(cf) else 0
     check(n1 == n0, "boot must not call tailscale (it runs before tailscaled is ready)")
     st = e.status()
-    check(st["guard"] == "blocked" and st["mode"] == "german" and st["leak_risk"] == "false", str(st))
-    check(e.client() is None and e.r_udp() is None and e.r_udp(port=53) is None, "boot with a german intent must close clients AND router")
+    check(st["guard"] == "blocked" and st["mode"] == "exit" and st["leak_risk"] == "false", str(st))
+    check(e.client() is None and e.r_udp() is None and e.r_udp(port=53) is None, "boot with a exit intent must close clients AND router")
 
 
 def s_boot_without_intent_is_blocked_never_direct(e):
-    e.go_german()
+    e.go_exit()
     e.iptc("-F")
     e.iptc("-X")
     for prio in (5280, 5290):
@@ -1119,7 +1119,7 @@ def s_boot_without_intent_is_blocked_never_direct(e):
 
 
 def s_tailscaled_restart_is_fail_closed_and_recovers(e):
-    e.go_german()
+    e.go_exit()
     # tailscaled stops: routes and rules vanish
     e.flag("ts_dead")
     no_tunnel_route(e)
@@ -1128,7 +1128,7 @@ def s_tailscaled_restart_is_fail_closed_and_recovers(e):
     e.tick(3)
     check(e.status()["leak_risk"] == "false", str(e.status()))
     check(e.client() is None and e.r_udp() is None, "still closed while tailscaled is down")
-    # tailscaled is back: rule 5270 returns, the exit node must be re-proven before german opens
+    # tailscaled is back: rule 5270 returns, the exit node must be re-proven before exit opens
     e.flag("ts_dead", False)
     e.ip(e.R, "rule", "add", "priority", "5270", "lookup", "52")
     for _ in range(20):
@@ -1148,7 +1148,7 @@ def s_firewall_init_failure_is_not_functional(e):
     os.chmod(os.path.join(shim, "iptables-restore"), 0o755)
     old = e.env["PATH"]
     e.env["PATH"] = shim + ":" + old
-    e.tsem("set", "german", "--no-wait", "--source", "test")
+    e.tsem("set", "exit", "--no-wait", "--source", "test")
     for _ in range(8):
         e.tick()
     st = e.status()
@@ -1177,10 +1177,10 @@ def block_everything(e):
     check(e.status()["state"] == "BLOCKED", str(e.status()))
 
 
-def s_extnet_subnets_reachable_with_masq_in_german_and_blocked(e):
+def s_extnet_subnets_reachable_with_masq_in_exit_and_blocked(e):
     e.masq(True)
     nat0 = e.nat_post()
-    e.go_german()
+    e.go_exit()
     u, t = extnet_all(e)
     check(u == ["EXTNET"] * 3 and t == ["EXTNET"] * 3, "GERMAN: LAN -> tailscale0 -> remote-site (SNAT + return path) failed: %r %r" % (u, t))
     block_everything(e)
@@ -1198,7 +1198,7 @@ def s_extnet_subnets_reachable_with_masq_in_german_and_blocked(e):
 
 def s_extnet_policy_routing_does_not_block_allowed_subnets(e):
     e.masq(True)
-    e.go_german()
+    e.go_exit()
     rules = e.ip(e.R, "rule", "show").stdout
     check("5280" in rules and "5290" in rules, "policy-routing guard must be active in this test: " + rules)
     block_everything(e)
@@ -1218,7 +1218,7 @@ def s_extnet_policy_routing_does_not_block_allowed_subnets(e):
 
 def s_extnet_missing_masquerade_is_detected(e):
     e.masq(False)
-    e.go_german()
+    e.go_exit()
     check(e.iptc("-t", "nat", "-S", "zone_tailscale0_postrouting").count("MASQUERADE") == 0, "test setup: masquerade must be off")
     u, t = extnet_all(e)
     check(u == [None] * 3 and t == [None] * 3,
@@ -1230,7 +1230,7 @@ def s_extnet_missing_masquerade_is_detected(e):
 
 def s_extnet_blocked_without_allow_config_is_closed(e):
     e.masq(True)
-    e.go_german()
+    e.go_exit()
     check(extnet_all(e)[0] == ["EXTNET"] * 3, "GERMAN reaches remote-site through the tunnel")
     block_everything(e)
     u, t = extnet_all(e)
@@ -1240,8 +1240,8 @@ def s_extnet_blocked_without_allow_config_is_closed(e):
 def s_masquerade_untouched_by_state_changes_reload_and_teardown(e):
     e.masq(True)
     nat0 = e.nat_post()
-    e.go_german()
-    check(e.nat_post() == nat0, "go german changed the masquerade rules")
+    e.go_exit()
+    check(e.nat_post() == nat0, "go exit changed the masquerade rules")
     block_everything(e)
     check(e.nat_post() == nat0, "BLOCKED changed the masquerade rules")
     e.iptc("-F", "FORWARD")
@@ -1253,17 +1253,17 @@ def s_masquerade_untouched_by_state_changes_reload_and_teardown(e):
     check(e.nat_post() == nat0, "DIRECT changed the masquerade rules")
     e.flag("egress_down_all", False)
     e.flag("ping_all_down", False)
-    e.go_german()
+    e.go_exit()
     e.tsem("teardown", check_rc=True)
     check(e.nat_post() == nat0, "teardown (uninstall) changed the masquerade rules")
 
 
 def _deny_action_scenario(e, action):
     e.env["TSEM_RT_DENY"] = action
-    e.go_german()
+    e.go_exit()
     rules = e.ip(e.R, "rule", "show").stdout
     check(("5290:" in rules) and action in rules.split("5290:", 1)[1].splitlines()[0], "deny rule must use %s: %s" % (action, rules))
-    check(e.status()["guard"] == "german" and e.status()["leak_risk"] == "false", str(e.status()))
+    check(e.status()["guard"] == "exit" and e.status()["leak_risk"] == "false", str(e.status()))
     # layer 1 alone must stop the leak with this action too
     e.iptc("-F", "FORWARD")
     e.iptc("-P", "FORWARD", "ACCEPT")
@@ -1289,10 +1289,10 @@ def s_rc3_fastpath_is_unloaded_before_guard_closes(e):
     e.env.update(TSEM_PROC_MODULES=mods, TSEM_RMMOD=rm, TSEM_FASTPATH="unload")
     e.tsem("set", "direct", "--no-wait", check_rc=True)
     check("shortcut_fe" in open(mods).read(), "direct mode must not touch the fast path")
-    e.go_german()
+    e.go_exit()
     left = open(mods).read()
     check("shortcut_fe" not in left and "nf_conntrack" in left, "fast path must be removed (and only it): %r" % left)
-    check(e.status()["guard"] == "german" and e.status()["leak_risk"] == "false", str(e.status()))
+    check(e.status()["guard"] == "exit" and e.status()["leak_risk"] == "false", str(e.status()))
     check(e.client("udp") == "TUN", "tunnel path must work")
 
 
@@ -1300,11 +1300,11 @@ def s_rc3_fastpath_refuse_mode_is_reported_as_leak_risk(e):
     mods = os.path.join(e.tmp, "modules")
     open(mods, "w").write("shortcut_fe_cm 1 0 - Live 0x0\n")
     e.env.update(TSEM_PROC_MODULES=mods, TSEM_FASTPATH="refuse")
-    e.tsem("set", "german", "--no-wait")
+    e.tsem("set", "exit", "--no-wait")
     for _ in range(6):
         e.tick()
     st = e.status()
-    check(st["leak_risk"] == "true" and st["guard"] != "german", "a loaded fast path must NOT be reported as protected: %s" % st)
+    check(st["leak_risk"] == "true" and st["guard"] != "exit", "a loaded fast path must NOT be reported as protected: %s" % st)
     os.remove(mods)
     e.tick(2)
     check(e.status()["leak_risk"] == "false", "protected once the fast path is gone: %s" % e.status())
@@ -1317,7 +1317,7 @@ def s_rc3_fastpath_unload_failure_is_not_functional(e):
     open(rm, "w").write("#!/bin/sh\nexit 1\n")
     os.chmod(rm, 0o755)
     e.env.update(TSEM_PROC_MODULES=mods, TSEM_RMMOD=rm, TSEM_FASTPATH="unload")
-    e.tsem("set", "german", "--no-wait")
+    e.tsem("set", "exit", "--no-wait")
     for _ in range(6):
         e.tick()
     st = e.status()
@@ -1339,7 +1339,7 @@ SCENARIOS = [v for k, v in sorted(globals().items()) if k.startswith("s_")]
 SCENARIOS_DNS = {"s_dns_redirect", "s_dns_redirect_forces_all_client_dns"}
 _EXTNET_CONF = {"TSEM_ALLOW_SUBNETS4": " ".join(EXTNET_NETS)}
 SCENARIO_CONF = {
-    "s_extnet_subnets_reachable_with_masq_in_german_and_blocked": _EXTNET_CONF,
+    "s_extnet_subnets_reachable_with_masq_in_exit_and_blocked": _EXTNET_CONF,
     "s_extnet_policy_routing_does_not_block_allowed_subnets": _EXTNET_CONF,
     "s_extnet_missing_masquerade_is_detected": _EXTNET_CONF,
     "s_router_ntp_exception_can_be_disabled": {"TSEM_ALLOW_NTP": "0"},

@@ -9,7 +9,7 @@ _three() { export TSEM_NODES="$P1 $P2 $P3"; }
 
 test_three_nodes_fail_over_down_the_list_and_block_only_when_all_are_down() {
 	_three
-	go_german
+	go_exit
 	assert_eq state PRIMARY_ACTIVE "$(st state)"
 	assert_eq rank 1 "$(st active_rank)"
 	assert_eq nodes 3 "$(st nodes)"
@@ -22,7 +22,7 @@ test_three_nodes_fail_over_down_the_list_and_block_only_when_all_are_down() {
 	assert_eq "rank 3 is a fallback too" SECONDARY_ACTIVE "$(st state)"
 	assert_eq exit "$P3" "$(mexit)"
 	assert_eq rank 3 "$(st active_rank)"
-	assert_eq guard german "$(guard)"
+	assert_eq guard exit "$(guard)"
 	mdown $P3; tk 10
 	assert_eq state BLOCKED "$(st state)"
 	assert_eq guard blocked "$(guard)"
@@ -32,7 +32,7 @@ test_three_nodes_fail_over_down_the_list_and_block_only_when_all_are_down() {
 test_auto_return_goes_to_the_best_healthy_rank_not_just_rank_one() {
 	_three
 	export TSEM_DWELL=0
-	go_german
+	go_exit
 	mdown $P1; mdown $P2; tk 14
 	assert_eq "on rank 3" "$P3" "$(mexit)"
 	mup $P2
@@ -47,7 +47,7 @@ test_auto_return_goes_to_the_best_healthy_rank_not_just_rank_one() {
 test_auto_return_off_keeps_a_fallback_until_it_fails() {
 	_three
 	export TSEM_DWELL=0 TSEM_AUTO_RETURN=0
-	go_german
+	go_exit
 	mdown $P1; tk 10
 	assert_eq "on rank 2" "$P2" "$(mexit)"
 	mup $P1; tk 20
@@ -56,7 +56,7 @@ test_auto_return_off_keeps_a_fallback_until_it_fails() {
 
 test_manual_failover_goes_to_the_next_selectable_rank() {
 	_three
-	go_german
+	go_exit
 	tsem failover now >/dev/null 2>&1; tk 6
 	assert_eq "rank 2" "$P2" "$(mexit)"
 	assert_eq secondary SECONDARY_ACTIVE "$(st state)"
@@ -64,7 +64,7 @@ test_manual_failover_goes_to_the_next_selectable_rank() {
 
 test_failover_off_uses_only_rank_one() {
 	_three
-	go_german
+	go_exit
 	tsem failover off >/dev/null 2>&1
 	mdown $P1; tk 12
 	assert_eq "never a fallback" BLOCKED "$(st state)"
@@ -73,7 +73,7 @@ test_failover_off_uses_only_rank_one() {
 
 test_status_lists_every_node_with_its_verdict() {
 	_three
-	go_german
+	go_exit
 	mdown $P2; tk 6
 	_o=$(tsem status)
 	assert_contains n1 "node_1=$P1|" "$_o"
@@ -127,7 +127,7 @@ test_config_set_refuses_duplicates_too_many_nodes_and_an_empty_list() {
 
 test_an_older_running_failover_state_is_read_after_the_upgrade() {
 	_three
-	go_german
+	go_exit
 	# the file of the two-node release: cur=secondary, counters with the old key names
 	printf 'cur=secondary\nver=1\nokp=0\nfailp=3\noks=9\nfails=0\nlast=1789999000\ndeadp=1790001000\ndeads=0\nbop=60\nbos=30\ndns=skip\nchk=1790000000\nps=fail\nss=ok\npk=egress-fail\nsk=egress\nerr=\n' >"$TSEM_RUN_DIR/failover"
 	assert_eq "rank 2" 2 "$(st active_rank)"

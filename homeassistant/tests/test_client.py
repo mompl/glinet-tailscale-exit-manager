@@ -62,16 +62,21 @@ class ClientTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ctl("status").stdout.count("mode=direct"), before.count("mode=direct"))
         self.assertNotIn("mode=direct", ctl("status").stdout)
 
+    def test_a_1_3_router_that_reports_german_is_read_as_exit(self):
+        d = model.derive({"mode": "german", "state": "PRIMARY_ACTIVE", "guard": "german", "active_exit": "100.1.1.1"})
+        self.assertEqual(d["desired_mode"], "exit")
+        self.assertTrue(d["reached"])
+
     async def test_read_and_write_with_reached_state(self):
         c = self.client()
         st = await c.status()
         self.assertEqual(st["state"], "BLOCKED")
-        reply = await c.set_mode("german")
-        self.assertEqual(reply["requested"], "german")
+        reply = await c.set_mode("exit")
+        self.assertEqual(reply["requested"], "exit")
         self.assertEqual(reply["status"]["source"], "ha")
-        self.assertEqual(reply["status"]["mode"], "german")
+        self.assertEqual(reply["status"]["mode"], "exit")
         d = model.derive(reply["status"])
-        self.assertEqual(d["desired_mode"], "german")
+        self.assertEqual(d["desired_mode"], "exit")
         self.assertIn(d["state"], ("PRIMARY_ACTIVE", "CONNECTING_PRIMARY", "BLOCKED"))
         if d["state"] != "PRIMARY_ACTIVE":
             self.assertFalse(d["reached"])
@@ -79,18 +84,18 @@ class ClientTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_direct_needs_confirm_and_viewer_cannot_write(self):
         c = self.client()
-        await c.set_mode("german")
+        await c.set_mode("exit")
         with self.assertRaises(api.TsemApiError) as cm:
             await c.set_mode("direct", confirm=False)
         self.assertEqual(cm.exception.code, "confirmation_required")
-        self.assertEqual((await c.status())["mode"], "german")
+        self.assertEqual((await c.status())["mode"], "exit")
         v = self.client("viewer", "pw2")
-        self.assertEqual((await v.status())["mode"], "german")  # reading is allowed
+        self.assertEqual((await v.status())["mode"], "exit")  # reading is allowed
         with self.assertRaises(api.TsemAuthError):
             await v.set_mode("direct", confirm=True)
         with self.assertRaises(api.TsemAuthError):
             await v.config_set(primary="100.64.0.77")
-        self.assertEqual((await c.status())["mode"], "german")  # nothing changed
+        self.assertEqual((await c.status())["mode"], "exit")  # nothing changed
         r = await c.set_mode("direct", confirm=True)
         self.assertEqual(r["status"]["mode"], "direct")
         self.assertEqual(r["status"]["guard"], "open")
@@ -127,7 +132,7 @@ class ClientTest(unittest.IsolatedAsyncioTestCase):
 
 
 class ModelTest(unittest.TestCase):
-    base = {"state": "BLOCKED", "mode": "german", "guard": "blocked", "kill_switch_active": True, "leak_risk": False,
+    base = {"state": "BLOCKED", "mode": "exit", "guard": "blocked", "kill_switch_active": True, "leak_risk": False,
             "secondary": "100.64.0.11", "failover": "auto", "active_exit": "none"}
 
     def d(self, **kw):
@@ -149,8 +154,13 @@ class ModelTest(unittest.TestCase):
         self.assertFalse(self.d(mode="direct", state="DISABLED", guard="blocked", scope="all")["reached"])
 
     def test_split_is_reached_like_the_exit_mode(self):
-        self.assertTrue(self.d(mode="split", state="PRIMARY_ACTIVE", guard="german", scope="split")["reached"])
+        self.assertTrue(self.d(mode="split", state="PRIMARY_ACTIVE", guard="exit", scope="split")["reached"])
         self.assertFalse(self.d(mode="split", state="BLOCKED", guard="blocked", scope="split")["reached"])
+
+    def test_blocked_is_reached_when_the_guard_is_closed(self):
+        self.assertTrue(self.d(mode="blocked", state="BLOCKED", guard="blocked")["reached"])
+        self.assertFalse(self.d(mode="blocked", state="BLOCKED", guard="open")["reached"])
+        self.assertFalse(self.d(mode="blocked", state="BLOCKED", guard="inconsistent")["reached"])
 
     def test_direct_requires_open_guard(self):
         self.assertTrue(self.d(mode="direct", state="DISABLED", guard="open")["reached"])
@@ -160,7 +170,7 @@ class ModelTest(unittest.TestCase):
 
 class ModelNameTest(unittest.TestCase):
     def test_active_exit_name_comes_from_the_controller_and_only_while_active(self):
-        st = {"state": "PRIMARY_ACTIVE", "mode": "german", "guard": "blocked", "active_exit": "100.64.0.10",
+        st = {"state": "PRIMARY_ACTIVE", "mode": "exit", "guard": "blocked", "active_exit": "100.64.0.10",
               "active_exit_name": "exit-a", "primary_name": "exit-a", "secondary_name": "none"}
         d = model.derive(st)
         self.assertEqual((d["active_exit_node"], d["active_exit_name"]), ("100.64.0.10", "exit-a"))
@@ -172,7 +182,7 @@ class ModelNameTest(unittest.TestCase):
         self.assertEqual(model.derive(old)["active_exit_node"], "100.64.0.10")
 
     def test_node_list_and_active_rank_pass_through_and_older_controllers_give_an_empty_list(self):
-        st = {"state": "SECONDARY_ACTIVE", "mode": "german", "guard": "german", "active_exit": "100.64.0.12", "active_rank": 3,
+        st = {"state": "SECONDARY_ACTIVE", "mode": "exit", "guard": "exit", "active_exit": "100.64.0.12", "active_rank": 3,
               "node_list": [{"rank": 1, "ip": "100.64.0.10", "name": "a", "ok": "fail", "probe": "unreachable"},
                             {"rank": 3, "ip": "100.64.0.12", "name": "", "ok": "ok", "probe": "egress"}, "junk"]}
         d = model.derive(st)

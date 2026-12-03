@@ -3,7 +3,7 @@
 # switch hook, Home Assistant (tsem-mqtt), the procd daemon and the CLI all
 # call this program; nothing else touches firewall rules or tailscale.
 #
-#   tsem set direct|german [--source NAME] [--no-wait]   record a USER action (last action wins)
+#   tsem set direct|exit [--source NAME] [--no-wait]   record a USER action (last action wins)
 #   tsem failover auto|off|now                           failover policy / manual failover
 #   tsem status [--json]                                 read-only
 #   tsem tick                                            one probe/failover/reconcile iteration
@@ -24,7 +24,7 @@
 #
 # Safety rules implemented here:
 #  - closing before opening: the guard is closed BEFORE the exit node changes
-#    and opened (german) only after the exit node passed egress checks
+#    and opened (exit) only after the exit node passed egress checks
 #  - DIRECT: exit node is cleared first, the guard is opened last
 #  - missing/corrupt intent, backend errors => BLOCKED, never DIRECT
 #  - only `set` / `failover auto|off` write the intent; status/tick/boot/reapply never do
@@ -75,7 +75,7 @@ _direct_apply() { if [ -n "$TSEM_SPLIT_MACS" ]; then converge blocked ''; else c
 
 converge() {
 	_cw=$1 _cn=$2
-	if [ "$_cw" = german ] && [ -z "$_cn" ]; then _cw=blocked; fi
+	if [ "$_cw" = exit ] && [ -z "$_cn" ]; then _cw=blocked; fi
 	_cg=$(be_guard_get)
 	if [ "$_cw" = open ]; then
 		_ce=$(be_exit_get)
@@ -101,7 +101,7 @@ converge() {
 	fi
 	case $_cg in
 	blocked) ;;
-	german)
+	exit)
 		if [ "$_cw" = blocked ]; then be_guard_set blocked || return 1; _cg=blocked; fi ;;
 	*) be_guard_set blocked || return 1; _cg=blocked ;;
 	esac
@@ -241,7 +241,7 @@ _hourly_tick() {
 # switch anything back by surprise. The controller itself brings the router back (tick): no GUI, no Home Assistant needed. When anything is
 # unclear (damaged file, the clock went backwards, the return mode cannot be applied) the answer is the PROTECTED direction.
 dt_file() { echo "$TSEM_STATE_DIR/direct_until"; }
-dt_default_return() { if [ -n "$TSEM_PRIMARY" ]; then echo german; else echo blocked; fi; }
+dt_default_return() { if [ -n "$TSEM_PRIMARY" ]; then echo exit; else echo blocked; fi; }
 dt_parse() { # 30m | 2h | 90 (minutes) -> seconds, 60 s .. 24 h
 	case $1 in
 	*h) _dp_n=${1%h}; _dp_m=3600 ;;
@@ -264,7 +264,8 @@ dt_read() {
 		case $_dt_k in until) DT_UNTIL=$_dt_v ;; return) DT_RET=$_dt_v ;; ts) DT_TS=$_dt_v ;; seq) _dt_s=$_dt_v ;; esac
 	done <"$_dt_f"
 	is_epoch "$DT_UNTIL" && is_epoch "$DT_TS" && is_uint "$_dt_s" || return 1
-	case $DT_RET in german | blocked | split) ;; *) return 1 ;; esac
+	[ "$DT_RET" != german ] || DT_RET=exit   # timer written by 1.3.x
+	case $DT_RET in exit | blocked | split) ;; *) return 1 ;; esac
 	[ "$I_MODE" = direct ] && [ "$_dt_s" = "$I_SEQ" ] || return 1
 	return 0
 }
@@ -369,7 +370,7 @@ cmd_tick() {
 	if [ "$FO_CUR" != "$_pr_cur" ]; then lock_release; return 0; fi
 	NOW=$(now)
 	FO_FAILOVER_MODE=$_fom FORCE=$_tk_force
-	_old=$(fo_state_name german)
+	_old=$(fo_state_name exit)
 	fo_step
 	_pn=1
 	while [ "$_pn" -le "$TSEM_MAX_NODES" ]; do
@@ -381,7 +382,7 @@ cmd_tick() {
 	done
 	FO_DNS=$PR_DNS FO_CHK=$NOW
 	[ "$FO_VER" = 1 ] || FO_DNS=skip
-	_new=$(fo_state_name german)
+	_new=$(fo_state_name exit)
 	[ "$_old" = "$_new" ] || log "state $_old -> $_new"
 	_want=$(fo_guard_for "$_new")
 	_node=$(node_of "$FO_CUR")
@@ -408,7 +409,7 @@ _wait_active() {
 	while [ "$_wi" -lt "$_wmax" ]; do
 		cmd_tick || true
 		fo_load
-		case $(fo_state_name german) in PRIMARY_ACTIVE | SECONDARY_ACTIVE | DEGRADED) return 0 ;; esac
+		case $(fo_state_name exit) in PRIMARY_ACTIVE | SECONDARY_ACTIVE | DEGRADED) return 0 ;; esac
 		_wi=$((_wi + 1))
 		[ "$TSEM_SET_TICK_DELAY" -eq 0 ] || sleep "$TSEM_SET_TICK_DELAY"
 	done
@@ -416,9 +417,9 @@ _wait_active() {
 }
 
 cmd_set() {
-	[ $# -ge 1 ] || die "usage: tsem set direct|exit|split|blocked (exit = german) [--source NAME] [--no-wait] [--for 30m|1h|90 (direct only: back after that time)] [--if-mode LIST]"
+	[ $# -ge 1 ] || die "usage: tsem set direct|exit|split|blocked (german is accepted as an old name for exit) [--source NAME] [--no-wait] [--for 30m|1h|90 (direct only: back after that time)] [--if-mode LIST]"
 	_mode=$1
-	[ "$_mode" != exit ] || _mode=german
+	[ "$_mode" != german ] || _mode=exit   # 1.3.x name, still accepted
 	shift
 	_src=cli _wait=$TSEM_SET_TICKS _for=0 _ifm=''
 	while [ $# -gt 0 ]; do
@@ -429,9 +430,9 @@ cmd_set() {
 			shift 2
 			;;
 		--if-mode)
-			[ $# -ge 2 ] || die "--if-mode needs a list of modes, for example german,split"
-			case $2 in '' | *[!a-z,]*) die "--if-mode: modes separated by commas (german,split,direct,blocked)" ;; esac
-			_ifm=$2
+			[ $# -ge 2 ] || die "--if-mode needs a list of modes, for example exit,split"
+			case $2 in '' | *[!a-z,]*) die "--if-mode: modes separated by commas (exit,split,direct,blocked)" ;; esac
+			_ifm=$(printf '%s' "$2" | sed 's/german/exit/g')
 			shift 2
 			;;
 		--no-wait) _wait=0; shift ;;
@@ -443,11 +444,11 @@ cmd_set() {
 		*) die "unknown option: $1" ;;
 		esac
 	done
-	case $_mode in direct | german | blocked | split) ;; *) die "invalid mode: $_mode" ;; esac
+	case $_mode in direct | exit | blocked | split) ;; *) die "invalid mode: $_mode" ;; esac
 	[ "$_for" -eq 0 ] || [ "$_mode" = direct ] || die "--for only makes sense with direct"
 	case $_src in '' | *[!a-z0-9_-]*) die "invalid source name" ;; esac
-	if { [ "$_mode" = german ] || [ "$_mode" = split ]; } && [ -e "$(_sv_file)" ]; then DIE_RC=3 die "this router is serving as an exit node (Tailscale cannot offer and use one at the same time): run 'tsem serve off' first"; fi
-	if { [ "$_mode" = german ] || [ "$_mode" = split ]; } && [ -z "$TSEM_PRIMARY" ]; then
+	if { [ "$_mode" = exit ] || [ "$_mode" = split ]; } && [ -e "$(_sv_file)" ]; then DIE_RC=3 die "this router is serving as an exit node (Tailscale cannot offer and use one at the same time): run 'tsem serve off' first"; fi
+	if { [ "$_mode" = exit ] || [ "$_mode" = split ]; } && [ -z "$TSEM_PRIMARY" ]; then
 		DIE_RC=2 die "TSEM_PRIMARY (primary exit node) is not configured"
 	fi
 
@@ -480,7 +481,7 @@ cmd_set() {
 		fi
 	else
 		_dtr=$(dt_default_return)
-		case $_irc:$I_MODE in 0:german | 0:blocked | 0:split) _dtr=$I_MODE ;; esac
+		case $_irc:$I_MODE in 0:exit | 0:blocked | 0:split) _dtr=$I_MODE ;; esac
 		intent_write "$_mode" "$_fo" "$_src" || die "cannot write intent"
 		_changed=1
 		if [ "$_mode" = direct ] && [ "$_for" -gt 0 ]; then
@@ -494,7 +495,7 @@ cmd_set() {
 			if [ -n "$TSEM_SPLIT_MACS" ]; then converge blocked '' || _rc=1
 			else CONVERGE_CLEAR_ALL=1; converge open '' || _rc=1; CONVERGE_CLEAR_ALL=0; fi
 			;;
-		german | blocked | split) converge blocked '' || _rc=1 ;;
+		exit | blocked | split) converge blocked '' || _rc=1 ;;
 		esac
 		FO_ERR=''
 		[ "$_rc" -eq 0 ] || FO_ERR='apply failed'
@@ -508,7 +509,7 @@ cmd_set() {
 		case $_mode in direct) _hist_note "$_pst" DISABLED; _notify_change "$_pst" DISABLED ;; blocked) _hist_note "$_pst" BLOCKED; _notify_change "$_pst" BLOCKED ;; esac
 	fi
 
-	if { [ "$_mode" = german ] || [ "$_mode" = split ]; } && [ "$_changed" -eq 1 ] && [ "$_wait" -eq 1 ]; then
+	if { [ "$_mode" = exit ] || [ "$_mode" = split ]; } && [ "$_changed" -eq 1 ] && [ "$_wait" -eq 1 ]; then
 		_wait_active
 	fi
 	return "$_rc"
@@ -533,7 +534,7 @@ cmd_failover() {
 		;;
 	now)
 		lock_acquire; intent_read; _irc=$?; _m=$I_MODE; lock_release
-		{ [ "$_irc" -eq 0 ] && { [ "$_m" = german ] || [ "$_m" = split ]; }; } || die "failover now needs mode german or split"
+		{ [ "$_irc" -eq 0 ] && { [ "$_m" = exit ] || [ "$_m" = split ]; }; } || die "failover now needs mode exit or split"
 		cmd_tick 1
 		_r=$?
 		[ "$_r" -ne 4 ] || die "failover refused: the other node is not available"
@@ -554,7 +555,7 @@ cmd_boot() {
 		be_guard_set "$(_direct_guard)"
 		_rc=$?
 	else
-		# german, or missing/corrupt intent: closed until a node is verified.
+		# exit, or missing/corrupt intent: closed until a node is verified.
 		be_guard_set blocked
 		_rc=$?
 	fi
@@ -620,7 +621,7 @@ cmd_reapply() {
 	elif [ "$I_MODE" = blocked ]; then
 		_want=blocked
 	else
-		_want=$(fo_guard_for "$(fo_state_name german)")
+		_want=$(fo_guard_for "$(fo_state_name exit)")
 	fi
 	be_guard_set "$_want"
 	_rc=$?
@@ -640,18 +641,18 @@ cmd_status() {
 	fo_load
 	_desired=${I_MODE:-none}
 	if [ "$_irc" -ne 0 ]; then _state=BLOCKED
-	else _state=$(fo_state_name "$([ "$I_MODE" = split ] && echo german || echo "$I_MODE")"); fi
+	else _state=$(fo_state_name "$([ "$I_MODE" = split ] && echo exit || echo "$I_MODE")"); fi
 	_gwant=$(fo_guard_for "$_state")
 	[ "$_state" != DISABLED ] || [ "$I_MODE" != direct ] || _gwant=$(_direct_guard)
 	_du=0 _dr=''
 	if dt_read; then _du=$DT_UNTIL _dr=$DT_RET; fi
 	_guard=$(be_guard_get)
 	_exit=$(be_exit_get | tr -cd 'A-Za-z0-9.:_-')
-	case $_guard in german | blocked) _ks=true ;; *) _ks=false ;; esac
+	case $_guard in exit | blocked) _ks=true ;; *) _ks=false ;; esac
 	_leak=false
 	_bootfail=no; [ -e "$TSEM_RUN_DIR/boot_failed" ] && _bootfail=yes
 	if [ "$_gwant" != open ]; then
-		case $_guard in german | blocked) ;; *) _leak=true ;; esac
+		case $_guard in exit | blocked) ;; *) _leak=true ;; esac
 	fi
 	[ "$_bootfail" = yes ] && [ "$_gwant" != open ] && _leak=true
 	_active=none
@@ -676,7 +677,7 @@ cmd_status() {
 	# Sources of the switch position, strongest first (F04). Only gpio and file READ the position; event and
 	# persisted only REMEMBER what the firmware reported to the hook (the switch may have moved while the router was off).
 	#   gpio       TSEM_HW_GPIO_VALUE (a sysfs value file) with TSEM_HW_GPIO_ON = the value meaning "on"/GERMAN
-	#   file       TSEM_HW_STATE_FILE (first word on|off|1|0|german|direct)
+	#   file       TSEM_HW_STATE_FILE (first word on|off|1|0|exit|direct)
 	#   event      last event reported to the hook since this boot (tmpfs)
 	#   persisted  last event before this boot (flash); shown, but marked as possibly outdated
 	#   none       unknown: shown as unknown, never guessed
@@ -688,7 +689,7 @@ cmd_status() {
 	fi
 	if [ "$_hw" = unknown ] && [ -n "$TSEM_HW_STATE_FILE" ] && [ -r "$TSEM_HW_STATE_FILE" ]; then
 		case $(head -n 1 "$TSEM_HW_STATE_FILE" 2>/dev/null | tr -d ' \r\n' | tr 'A-Z' 'a-z') in
-		on | 1 | german) _hw=on _hws=file ;;
+		on | 1 | exit | german) _hw=on _hws=file ;;
 		off | 0 | direct) _hw=off _hws=file ;;
 		esac
 	fi
@@ -712,7 +713,7 @@ cmd_status() {
 			# the switch has two positions: ON = EXIT, OFF = SPLIT, and it always wins (a move, or a reboot with the policy 'switch').
 			# A DIRECT or BLOCKED chosen by hand never matches: the next move of the switch or the next reboot replaces it.
 			case $I_MODE in
-			german) [ "$_hw" = on ] && _hwm=yes || _hwm=no ;;
+			exit) [ "$_hw" = on ] && _hwm=yes || _hwm=no ;;
 			split) [ "$_hw" = off ] && _hwm=yes || _hwm=no ;;
 			direct | blocked) _hwm=no ;;
 			*) _hwm=unknown ;;
@@ -721,7 +722,7 @@ cmd_status() {
 	fi
 	_p=${TSEM_PRIMARY:-none} _s=${TSEM_SECONDARY:-none}
 	# protection claims only from the verified guard (be_guard_get checks IPv4 AND IPv6 and the DNS hook)
-	case $_guard in german | blocked) _v6=guarded; _dnsr=none; [ -z "$TSEM_DNS_REDIRECT" ] || _dnsr=redirect ;; open) _v6=off; _dnsr=off ;; *) _v6=unverified; _dnsr=unverified ;; esac
+	case $_guard in exit | blocked) _v6=guarded; _dnsr=none; [ -z "$TSEM_DNS_REDIRECT" ] || _dnsr=redirect ;; open) _v6=off; _dnsr=off ;; *) _v6=unverified; _dnsr=unverified ;; esac
 	_ar=$([ "$TSEM_AUTO_RETURN" = 1 ] && echo true || echo false)
 	# F06: why is a healthy primary not selected again yet? (the hysteresis is visible instead of looking stuck)
 	#   none        nothing to wait for (primary active, or not running a failover)
@@ -729,7 +730,7 @@ cmd_status() {
 	#   successes:A/B,dwell:Ns,backoff:Ms   A of B consecutive primary successes seen, seconds of dwell and of backoff left
 	#   primary_not_usable   all counters satisfied but the primary does not currently answer
 	_rw=none
-	if [ "$_irc" -eq 0 ] && { [ "$I_MODE" = german ] || [ "$I_MODE" = split ]; } && case $FO_CUR in [2-8]) true ;; *) false ;; esac && [ "$FO_VER" = 1 ]; then
+	if [ "$_irc" -eq 0 ] && { [ "$I_MODE" = exit ] || [ "$I_MODE" = split ]; } && case $FO_CUR in [2-8]) true ;; *) false ;; esac && [ "$FO_VER" = 1 ]; then
 		if [ "${TSEM_AUTO_RETURN:-1}" != 1 ] || [ "${I_FAILOVER:-auto}" != auto ]; then _rw=disabled
 		else
 			_rn=$(now)
@@ -765,7 +766,7 @@ cmd_intent_check() {
 	case $_icrc in 0) _icw=valid ;; 1) _icw=missing ;; *) _icw=invalid ;; esac
 	echo "intent=$_icw reason=$I_WHY file=$TSEM_STATE_DIR/intent"
 	if [ "$_icrc" -eq 0 ]; then echo "mode=$I_MODE failover=$I_FAILOVER seq=$I_SEQ source=$I_SRC"
-	else echo "effective_state=BLOCKED (an unusable intent is never treated as DIRECT; repair with: tsem set direct|german)"; fi
+	else echo "effective_state=BLOCKED (an unusable intent is never treated as DIRECT; repair with: tsem set direct|exit)"; fi
 	return "$_icrc"
 }
 
@@ -876,11 +877,11 @@ cmd_selftest() {
 		for _ns in $(sed -n 's/^nameserver[[:space:]]*\([^[:space:]]*\).*/\1/p' "$_f"); do
 			case $(dns_class "$_ns") in
 			loopback | tailnet) _st_pass "dns-resolver" "$_f: $_ns ($(dns_class "$_ns"))" ;;
-			public) _st_pass "dns-resolver" "$_f: $_ns public: follows table 52/exit node in german mode; underlay DNS is rejected by TSEM_OUT" ;;
+			public) _st_pass "dns-resolver" "$_f: $_ns public: follows table 52/exit node in exit mode; underlay DNS is rejected by TSEM_OUT" ;;
 			unspecified) if dns_unspec_local; then _st_pass "dns-resolver" "$_f: $_ns (unspecified): the kernel routes it to the local host (dev lo), no path to an external resolver"
 			else _st_warn "dns-resolver" "$_f: $_ns (unspecified address) could not be shown to be local; behaviour UNVERIFIED, see 'tsem diag' and the active DNS test of the acceptance run"; fi ;;
 			private) if [ "$TSEM_DNS_UPSTREAM" != off ] && [ -n "$TSEM_DNS_ROUTER" ] && _dnsup_needed; then _st_pass "dns-resolver" "$_f: $_ns (private, behind the uplink): while protected, tsem gives the router's dnsmasq the upstream $TSEM_DNS_ROUTER (TSEM_DNS_UPSTREAM=$TSEM_DNS_UPSTREAM)"
-			else _st_warn "dns-resolver" "$_f: $_ns (private): reachable only via WAN/LAN unless a subnet route exists; rejected from the router in german mode: if the router's resolver uses it as upstream, names do not resolve while protected (found on a travel router behind another router): use a public upstream, see docs/rc/dns-ipv6.md"; fi ;;
+			else _st_warn "dns-resolver" "$_f: $_ns (private): reachable only via WAN/LAN unless a subnet route exists; rejected from the router in exit mode: if the router's resolver uses it as upstream, names do not resolve while protected (found on a travel router behind another router): use a public upstream, see docs/rc/dns-ipv6.md"; fi ;;
 			esac
 		done
 	done
@@ -984,8 +985,8 @@ cmd_teardown() {
 # Events (hardware switch via `tsem set`, hotplug ifup/ifdown, fw3 reload include) act immediately
 # and do not wait for the next poll. Nothing polls the hardware switch.
 #   direct (nothing to probe, only drift repair)        TSEM_INTERVAL_IDLE      default 60
-#   german, primary active and healthy                  TSEM_INTERVAL_STEADY    default 20
-#   german, secondary active and healthy (return check) TSEM_INTERVAL_RECOVERY  default 15
+#   exit, primary active and healthy                  TSEM_INTERVAL_STEADY    default 20
+#   exit, secondary active and healthy (return check) TSEM_INTERVAL_RECOVERY  default 15
 #   anything else (connecting, degraded, blocked, error) TSEM_INTERVAL          default 5
 cmd_interval() {
 	intent_read
@@ -993,7 +994,7 @@ cmd_interval() {
 	if [ "$I_MODE" = direct ]; then echo "$TSEM_INTERVAL_IDLE direct"; return 0; fi
 	if [ "$I_MODE" = blocked ]; then echo "$TSEM_INTERVAL_IDLE blocked"; return 0; fi
 	fo_load
-	_ns=$(fo_state_name german)
+	_ns=$(fo_state_name exit)
 	case $_ns in
 	PRIMARY_ACTIVE) echo "$TSEM_INTERVAL_STEADY $_ns" ;;
 	SECONDARY_ACTIVE) echo "$TSEM_INTERVAL_RECOVERY $_ns" ;;
@@ -1219,7 +1220,7 @@ TSEM_SECONDARY_NAME=$_cc_w2"
 				( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; }
 			else
 			case $_cc_g in
-			german | blocked) ( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; } ;;
+			exit | blocked) ( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; } ;;
 			esac
 			fi
 			[ "$_cc_macs" -ne 1 ] || be_dev_flush "$(printf '%s
@@ -1398,7 +1399,7 @@ cmd_profile() {
 			_pr_r=$((_pr_r + 1))
 		done
 		if [ "$_pr_ok" -eq 0 ] && [ "$_pr_force" -eq 0 ]; then
-			if [ "${I_MODE:-}" = german ]; then DIE_RC=3 die "none of the nodes of '$_pr_name' can be used right now ($(safe_word "$_pr_why")): the router would go BLOCKED. Nothing was changed. (--force applies it anyway)"; fi
+			if [ "${I_MODE:-}" = exit ]; then DIE_RC=3 die "none of the nodes of '$_pr_name' can be used right now ($(safe_word "$_pr_why")): the router would go BLOCKED. Nothing was changed. (--force applies it anyway)"; fi
 			echo "tsem: warning: none of the nodes of '$_pr_name' can be used right now" >&2
 		fi
 		set -- "TSEM_NODES=$_pr_nodes" "TSEM_NODE_NAMES=$_pr_nn"
@@ -1424,7 +1425,7 @@ cmd_profile() {
 # other: `serve on` leaves EXIT for DIRECT (remembering the mode in $TSEM_STATE_DIR/serve), `serve off` restores it. The offer still has to be
 # approved in the Tailscale admin console (TSEM cannot and must not do that). BLOCKED is never left by serving, and `serve off` never opens anything.
 _sv_file() { echo "$TSEM_STATE_DIR/serve"; }
-_sv_prev() { sed -n 's/^prev=//p' "$(_sv_file)" 2>/dev/null | head -n 1; }
+_sv_prev() { sed -n 's/^prev=//p' "$(_sv_file)" 2>/dev/null | head -n 1 | sed 's/^german$/exit/'; }
 
 cmd_serve() {
 	_sv_sub=${1:-status}
@@ -1446,7 +1447,7 @@ cmd_serve() {
 		[ "$_sv_m" != blocked ] || DIE_RC=3 die "the router is BLOCKED: switch to direct or exit first. Nothing was changed."
 		_sv_pv=$_sv_m
 		if [ -e "$(_sv_file)" ]; then _sv_pv=$(_sv_prev); else
-			if [ "$_sv_m" = german ] || [ "$_sv_m" = split ]; then ( cmd_set direct --source serve --no-wait ) || DIE_RC=3 die "could not leave the exit mode: nothing was changed"; fi
+			if [ "$_sv_m" = exit ] || [ "$_sv_m" = split ]; then ( cmd_set direct --source serve --no-wait ) || DIE_RC=3 die "could not leave the exit mode: nothing was changed"; fi
 			lock_acquire; rm -f "$(dt_file)"; lock_release
 			mkdir -p "$TSEM_STATE_DIR" && printf 'prev=%s\n' "$_sv_pv" >"$(_sv_file)" || die "cannot write $(_sv_file)"
 		fi
@@ -1456,7 +1457,7 @@ cmd_serve() {
 		else
 			be_serve_set off >/dev/null 2>&1
 			rm -f "$(_sv_file)"
-			case $_sv_pv in german | split) ( cmd_set "$_sv_pv" --source serve --no-wait ) || true ;; esac
+			case $_sv_pv in exit | split) ( cmd_set "$_sv_pv" --source serve --no-wait ) || true ;; esac
 			DIE_RC=3 die "tailscale did not accept the offer: serving is off and the previous mode was restored"
 		fi
 		;;
@@ -1467,7 +1468,7 @@ cmd_serve() {
 			DIE_RC=3 die "tailscale did not remove the offer: still serving. Nothing else was changed."
 		fi
 		rm -f "$(_sv_file)"
-		case $_sv_pv in german | split)
+		case $_sv_pv in exit | split)
 			lock_acquire; intent_read; _sv_m=$I_MODE; lock_release
 			[ "$_sv_m" != direct ] || ( cmd_set "$_sv_pv" --source serve --no-wait ) || true ;;
 		esac
@@ -1678,7 +1679,7 @@ cmd_leaktest() {
 		if [ "$_lt_ks" = true ] && [ "$_lt_leak" = false ]; then _lt_add PASS split-guard "the rules for the listed devices are closed and consistent with the state"
 		else _lt_add FAIL split-guard "the rules for the listed devices are NOT consistent (kill_switch_active=$_lt_ks leak_risk=$_lt_leak): run tsem set split again"; fi
 		;;
-	german | blocked)
+	exit | blocked)
 		if [ "$_lt_ks" = true ] && [ "$_lt_leak" = false ]; then _lt_add PASS kill-switch "the kill switch is closed and consistent with the mode ($_lt_mode)"
 		else _lt_add FAIL kill-switch "the kill switch is NOT consistent with the mode $_lt_mode (kill_switch_active=$_lt_ks leak_risk=$_lt_leak): run tsem set $_lt_mode again"; fi
 		case $_lt_v6 in guarded) _lt_add PASS ipv6 "IPv6 is guarded" ;; *) _lt_add WARN ipv6 "IPv6 protection is $_lt_v6" ;; esac
@@ -1710,7 +1711,7 @@ cmd_leaktest() {
 			esac
 		fi
 		;;
-	*) _lt_add FAIL kill-switch "no valid mode (intent missing or damaged): the router is closed (BLOCKED), repair with tsem set german|direct" ;;
+	*) _lt_add FAIL kill-switch "no valid mode (intent missing or damaged): the router is closed (BLOCKED), repair with tsem set exit|direct" ;;
 	esac
 	_lt_res=pass; [ "$_lt_warn" -eq 0 ] || _lt_res=warn; [ "$_lt_fail" -eq 0 ] || _lt_res=fail
 	if [ "$_lt_json" -eq 1 ]; then
@@ -1838,7 +1839,7 @@ hw-probe) cmd_hw_probe ;;
 hw-policy) printf '%s\n' "${TSEM_HW_AT_BOOT:-switch}" ;;
 version) echo "$TSEM_VERSION" ;;
 *)
-	echo "usage: tsem set direct|german [--source NAME] [--no-wait] | failover auto|off|now | status [--json] | tick | daemon | boot | reapply | teardown | verify-nodes | config get|set | device list|add|remove|name | serve on|off|status | profile list|show|save|use|delete | nodes [--json] | interval | intent-check | hw-probe | hw-policy | diag | selftest" >&2
+	echo "usage: tsem set direct|exit [--source NAME] [--no-wait] | failover auto|off|now | status [--json] | tick | daemon | boot | reapply | teardown | verify-nodes | config get|set | device list|add|remove|name | serve on|off|status | profile list|show|save|use|delete | nodes [--json] | interval | intent-check | hw-probe | hw-policy | diag | selftest" >&2
 	exit 2
 	;;
 esac

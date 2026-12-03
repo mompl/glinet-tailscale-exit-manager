@@ -11,5 +11,6 @@
     "error": { "cannot_connect": "The router or the TSEM API cannot be reached.", "invalid_auth": "Login failed.", "unknown": "Unexpected error." },
     "abort": { "already_configured": "This router is already configured.", "reauth_successful": "Re-authentication successful." }
   },
-  "options": { "step": { "init": { "data": { "scan_interval": "Update interval (seconds)" } } } }
+  "options": { "step": { "init": { "data": { "scan_interval": "Update interval (seconds)" } } } },
+  "entity": { "select": { "mode": { "name": "Mode", "state": { "exit": "Exit node", "split": "Split", "direct": "Direct", "blocked": "Blocked" } } } }
 }

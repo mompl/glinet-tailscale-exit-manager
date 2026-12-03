@@ -24,7 +24,7 @@ _du_restarts() { _w=0; while [ "$_w" -lt 30 ]; do [ -f "$T/restarts" ] && [ "$(w
 
 test_a_private_upstream_behind_the_uplink_gets_the_exit_resolver_while_protected() {
 	_du_setup wlan0
-	go_german
+	go_exit
 	[ -f "$(_du_file)" ] || fail "no upstream file in the exit mode"
 	assert_contains srv "server=1.1.1.1" "$(cat "$(_du_file)")"
 	assert_contains nores "no-resolv" "$(cat "$(_du_file)")"
@@ -33,7 +33,7 @@ test_a_private_upstream_behind_the_uplink_gets_the_exit_resolver_while_protected
 
 test_direct_removes_the_file_again_and_restarts_dnsmasq() {
 	_du_setup wlan0
-	go_german
+	go_exit
 	_du_restarts 1 >/dev/null
 	tsem set direct --no-wait >/dev/null 2>&1; tk 3
 	[ ! -e "$(_du_file)" ] || fail "the file must be gone in DIRECT"
@@ -42,7 +42,7 @@ test_direct_removes_the_file_again_and_restarts_dnsmasq() {
 
 test_blocked_keeps_the_same_upstream_so_nothing_leaks_and_nothing_flaps() {
 	_du_setup wlan0
-	go_german
+	go_exit
 	_du_restarts 1 >/dev/null
 	tsem set blocked --no-wait >/dev/null 2>&1; tk 3
 	[ -f "$(_du_file)" ] || fail "BLOCKED is a protected mode: the file stays"
@@ -51,27 +51,27 @@ test_blocked_keeps_the_same_upstream_so_nothing_leaks_and_nothing_flaps() {
 
 test_a_second_tick_does_not_restart_dnsmasq_again() {
 	_du_setup wlan0
-	go_german 10
+	go_exit 10
 	tk 5
 	assert_eq restart 1 "$(_du_restarts 1)"
 }
 
 test_an_upstream_inside_the_lan_needs_nothing() {
 	_du_setup br-lan
-	go_german
+	go_exit
 	[ ! -e "$(_du_file)" ] || fail "a resolver reachable through the LAN stays as it is"
 }
 
 test_a_public_upstream_needs_nothing() {
 	_du_setup wlan0
 	_du_resolv 9.9.9.9
-	go_german
+	go_exit
 	[ ! -e "$(_du_file)" ] || fail "a public upstream already follows the exit node"
 }
 
 test_an_unknown_route_to_a_private_upstream_counts_as_needed() {
 	_du_setup none
-	go_german
+	go_exit
 	[ -f "$(_du_file)" ] || fail "a private resolver we cannot reach locally is the failing case"
 }
 
@@ -79,20 +79,20 @@ test_on_always_and_off_never_while_protected() {
 	_du_setup wlan0
 	_du_resolv 9.9.9.9
 	TSEM_DNS_UPSTREAM=on; export TSEM_DNS_UPSTREAM
-	go_german
+	go_exit
 	[ -f "$(_du_file)" ] || fail "on: the file must exist while protected"
 	tsem set direct --no-wait >/dev/null 2>&1; tk 3
 	_du_resolv 10.60.0.1
 	TSEM_DNS_UPSTREAM=off; export TSEM_DNS_UPSTREAM
-	go_german
+	go_exit
 	[ ! -e "$(_du_file)" ] || fail "off: never"
 }
 
 test_without_a_dnsmasq_directory_nothing_happens_and_nothing_fails() {
 	_du_setup wlan0
 	rm -rf "$T/dnsmasq.d"
-	go_german
-	assert_eq mode german "$(st mode)"
+	go_exit
+	assert_eq mode exit "$(st mode)"
 	[ ! -e "$T/restarts" ] || fail "no directory, no restart"
 }
 
@@ -105,7 +105,7 @@ test_a_file_left_over_from_before_is_removed_by_the_tick_in_direct() {
 
 test_teardown_removes_the_file() {
 	_du_setup wlan0
-	go_german
+	go_exit
 	tsem teardown >/dev/null 2>&1
 	[ ! -e "$(_du_file)" ] || fail "teardown must remove the file"
 }

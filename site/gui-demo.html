@@ -68,7 +68,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui
           if (p && p.mode === 'blocked') { setState('blocked_all'); return Object.assign({}, fx.actions.set_mode_blocked, { status: ST(), message: 'tsem: set blocked requested by source=gui changed=1 apply_rc=0 wait=0' }); }
           if (p && p.mode === 'direct') { setState('direct_list'); return Object.assign({}, fx.actions.set_mode_direct, { status: ST(), message: 'tsem: set direct requested by source=gui changed=1 apply_rc=0 wait=0' }); }
           setState('connecting'); timer = setTimeout(function () { setState('exit'); }, 8000);
-          return Object.assign({}, fx.actions.set_mode_german, { status: ST(), message: 'tsem: set german requested by source=gui changed=1 apply_rc=0 wait=0' });
+          return Object.assign({}, fx.actions.set_mode_exit, { status: ST(), message: 'tsem: set exit requested by source=gui changed=1 apply_rc=0 wait=0' });
         case 'failover_now': clearTimeout(timer); setState('failover'); return { ok: true, status: ST() };
         default: return { ok: true, status: ST(), config: (s.config_get || {}).config };
       }

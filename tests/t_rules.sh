@@ -5,8 +5,8 @@
 _rules() { ( . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load
 	. "$TSEM_LIBDIR/backend_ipt.sh"; _g_fw_rules "$1" "$2" ); }
 
-test_v6_german_has_no_unconditional_accept() {
-	_r=$(_rules 6 german)
+test_v6_exit_has_no_unconditional_accept() {
+	_r=$(_rules 6 exit)
 	assert_contains hdr '*filter' "$_r"
 	assert_contains tail 'COMMIT' "$_r"
 	assert_contains ts '-o tailscale0 -j RETURN' "$_r"
@@ -19,8 +19,8 @@ test_v6_german_has_no_unconditional_accept() {
 }
 
 test_v6_and_v4_have_same_shape() {
-	_a=$(_rules 4 german | sed 's/-d [0-9./]*//' | grep -c .)
-	_b=$(_rules 6 german | sed 's/-d [0-9a-f:./]*//' | grep -c .)
+	_a=$(_rules 4 exit | sed 's/-d [0-9./]*//' | grep -c .)
+	_b=$(_rules 6 exit | sed 's/-d [0-9a-f:./]*//' | grep -c .)
 	assert_eq "rule count" "$_a" "$_b"
 }
 
@@ -41,14 +41,14 @@ test_open_state_is_only_return_and_marked() {
 }
 
 test_every_state_flushes_before_filling() {
-	for s in open german; do for f in 4 6; do
+	for s in open exit; do for f in 4 6; do
 		_r=$(_rules $f $s)
 		assert_eq "flush first v$f $s" '-F TSEM_FWD' "$(printf '%s\n' "$_r" | sed -n 3p)"
 	done; done
 }
 
 test_each_lan_iface_gets_its_own_reject() {
-	_r=$( ( TSEM_LAN_IFACES="br-lan br-guest"; export TSEM_LAN_IFACES; _rules 6 german ) )
+	_r=$( ( TSEM_LAN_IFACES="br-lan br-guest"; export TSEM_LAN_IFACES; _rules 6 exit ) )
 	assert_eq "reject count" 2 "$(printf '%s\n' "$_r" | grep -c -- '-j REJECT')"
 }
 
@@ -56,7 +56,7 @@ _out() { ( . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load
 	. "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules "$1" "$2" ); }
 
 test_out_chain_never_accepts_or_trusts_conntrack() {
-	for f in 4 6; do for s in german blocked; do
+	for f in 4 6; do for s in exit blocked; do
 		_r=$(_out $f $s)
 		case $_r in *'-j ACCEPT'*) fail "v$f $s: ACCEPT in the router OUTPUT chain" ;; esac
 		case $_r in *ESTABLISHED*|*RELATED*) fail "v$f $s: conntrack shortcut in the router OUTPUT chain" ;; esac
@@ -120,21 +120,21 @@ test_out_extra_local_ifaces() {
 
 test_out_guard_off_makes_the_chain_open() {
 	_w=$( ( TSEM_OUT_GUARD=off; export TSEM_OUT_GUARD; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load
-		. "$TSEM_LIBDIR/backend_ipt.sh"; _out_want german ) )
+		. "$TSEM_LIBDIR/backend_ipt.sh"; _out_want exit ) )
 	assert_eq want open "$_w"
 	_w=$( ( . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load
-		. "$TSEM_LIBDIR/backend_ipt.sh"; _out_want german ) )
-	assert_eq default german "$_w"
+		. "$TSEM_LIBDIR/backend_ipt.sh"; _out_want exit ) )
+	assert_eq default exit "$_w"
 }
 
 test_out_rules_pass_the_xtables_syntax_check() {
 	# iptables-restore --test validates the text against the real xtables (IPv4 only).
 	command -v iptables-restore >/dev/null 2>&1 || need_skip "iptables-restore missing"
 	[ "$(id -u)" = 0 ] || need_skip "needs root"
-	_o=$(_out 4 german | iptables-restore --test -n 2>&1) && _rc=0 || _rc=$?
+	_o=$(_out 4 exit | iptables-restore --test -n 2>&1) && _rc=0 || _rc=$?
 	if [ "$_rc" -ne 0 ]; then
 		case $_o in *ermission* | *"can't initialize"* | *"Table does not exist"* | *"Operation not supported"*) kernel_skip "netfilter not usable here: $_o" ;; esac
-		fail "iptables-restore rejected the german OUTPUT rules: $_o"
+		fail "iptables-restore rejected the exit OUTPUT rules: $_o"
 	fi
 	for s in open blocked; do
 		_out 4 $s | iptables-restore --test -n >/dev/null 2>&1 || fail "iptables-restore rejected the $s OUTPUT rules"
@@ -165,10 +165,10 @@ test_blocked_without_allow_config_releases_only_tailnet() {
 	case $_r in *10.30.*) fail "nothing private may be released by default rules" ;; esac
 }
 
-test_german_passes_everything_via_tailscale0_independent_of_allow_list() {
+test_exit_passes_everything_via_tailscale0_independent_of_allow_list() {
 	printf 'TSEM_ALLOW_SUBNETS4="10.30.0.0/24"\n' >"$T/a.conf"; : >"$T/b.conf"
-	assert_eq "german does not depend on allow list" "$(_rules_conf "$T/b.conf" 4 german)" "$(_rules_conf "$T/a.conf" 4 german)"
-	assert_contains all "-i br-lan -o tailscale0 -j RETURN" "$(_rules_conf "$T/a.conf" 4 german)"
+	assert_eq "exit does not depend on allow list" "$(_rules_conf "$T/b.conf" 4 exit)" "$(_rules_conf "$T/a.conf" 4 exit)"
+	assert_contains all "-i br-lan -o tailscale0 -j RETURN" "$(_rules_conf "$T/a.conf" 4 exit)"
 }
 
 test_shipped_config_is_neutral_and_releases_no_private_range_by_default() {
@@ -188,7 +188,7 @@ test_invalid_allow_subnet_is_rejected_not_released() {
 test_admin_subnets_release_router_own_traffic_to_exactly_those_networks() {
 	printf 'TSEM_ADMIN_SUBNETS4="10.50.0.0/24 192.168.9.0/28"
 ' >"$T/adm.conf"
-	_r=$( ( TSEM_CONF=$T/adm.conf; export TSEM_CONF; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load; . "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules 4 german ) )
+	_r=$( ( TSEM_CONF=$T/adm.conf; export TSEM_CONF; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load; . "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules 4 exit ) )
 	assert_contains a "-A TSEM_OUT -d 10.50.0.0/24 -j RETURN" "$_r"
 	assert_contains b "-A TSEM_OUT -d 192.168.9.0/28 -j RETURN" "$_r"
 	# before the final REJECT, and no blanket network
@@ -197,12 +197,12 @@ test_admin_subnets_release_router_own_traffic_to_exactly_those_networks() {
 	case $_r in *10.0.0.0/8*|*0.0.0.0/0*) fail "no blanket network may be released" ;; esac
 	# default: nothing
 	: >"$T/none.conf"
-	_r=$( ( TSEM_CONF=$T/none.conf; export TSEM_CONF; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load; . "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules 4 german ) )
+	_r=$( ( TSEM_CONF=$T/none.conf; export TSEM_CONF; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load; . "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules 4 exit ) )
 	case $_r in *" -d "*) fail "no destination exception by default" ;; esac
 	# invalid entries are rejected
 	printf 'TSEM_ADMIN_SUBNETS4="10.50.0.0/24 10.0.0.0/8;reboot"
 ' >"$T/admbad.conf"
-	_r=$( ( TSEM_CONF=$T/admbad.conf; export TSEM_CONF; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load; . "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules 4 german ) 2>/dev/null) || true
+	_r=$( ( TSEM_CONF=$T/admbad.conf; export TSEM_CONF; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load; . "$TSEM_LIBDIR/backend_ipt.sh"; _g_out_rules 4 exit ) 2>/dev/null) || true
 	case $_r in *reboot*|*10.0.0.0/8*) fail "invalid entry must never reach the rules" ;; esac
 }
 

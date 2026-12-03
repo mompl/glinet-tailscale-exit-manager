@@ -21,7 +21,7 @@
 #   - test faults exist only as environment variables of the foreground `tsem tick` calls (tailnet,
 #     firewall, routing and tailscale prefs are never faulted); a lost connection therefore leaves
 #     nothing that recovery has to repair except the exit node choice;
-#   - after any test the guard is german or blocked, never open.
+#   - after any test the guard is exit or blocked, never open.
 
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -524,12 +524,12 @@ cmd_go_live() {
 	fi
 	finish
 }
-# final-state: the operating mode german, set and verified (needs the armed watchdog)
+# final-state: the operating mode exit, set and verified (needs the armed watchdog)
 cmd_final_state() {
 	armed || refuse "recovery watchdog is not armed"
 	[ -x "$TSEM" ] || refuse "tsem is not installed"
-	sect "Final operating mode: german (set and verified)"
-	"$TSEM" set german >/dev/null 2>&1 || fail final.set "tsem set german returned an error"
+	sect "Final operating mode: exit (set and verified)"
+	"$TSEM" set exit >/dev/null 2>&1 || fail final.set "tsem set exit returned an error"
 	_i=0
 	while [ "$_i" -lt 20 ]; do
 		snap
@@ -537,8 +537,8 @@ cmd_final_state() {
 		ka; waitt 3; _i=$((_i + 1))
 	done
 	info final.state "mode=$S_mode state=$S_state guard=$S_guard exit=$S_exit leak_risk=$S_leak"
-	{ [ "$S_mode" = german ] && [ "$S_guard" = german ] && { [ "$S_state" = PRIMARY_ACTIVE ] || [ "$S_state" = SECONDARY_ACTIVE ]; } && [ "$S_leak" = false ]; } && pass final.mode "mode german, guard german, exit node $S_exit active, no leak risk" || fail final.mode "not in german with an active exit node (mode=$S_mode state=$S_state guard=$S_guard leak_risk=$S_leak); the guard is $S_guard (never open unless direct)"
-	grep -q german "$R/etc/tsem/intent" 2>/dev/null && pass final.intent "the persisted intent says german" || fail final.intent "the persisted intent does not say german"
+	{ [ "$S_mode" = exit ] && [ "$S_guard" = exit ] && { [ "$S_state" = PRIMARY_ACTIVE ] || [ "$S_state" = SECONDARY_ACTIVE ]; } && [ "$S_leak" = false ]; } && pass final.mode "mode exit, guard exit, exit node $S_exit active, no leak risk" || fail final.mode "not in exit with an active exit node (mode=$S_mode state=$S_state guard=$S_guard leak_risk=$S_leak); the guard is $S_guard (never open unless direct)"
+	grep -q exit "$R/etc/tsem/intent" 2>/dev/null && pass final.intent "the persisted intent says exit" || fail final.intent "the persisted intent does not say exit"
 	"$TSEM" intent-check >/dev/null 2>&1 && pass final.intent.valid "intent is valid" || fail final.intent.valid "intent-check failed"
 	ps w 2>/dev/null | grep -v grep | grep -q 'tsem daemon' && pass final.daemon "tsem daemon running" || fail final.daemon "no tsem daemon running"
 	finish
@@ -743,7 +743,7 @@ cmd_rollback() {
 	[ -x "$TSEM" ] && "$TSEM" reapply >/dev/null 2>&1
 	snap
 	info rollback.after "version=$S_ver guard=$S_guard mode=$S_mode"
-	if [ "$_gb" != open ] && [ "$S_guard" = open ]; then fail rollback.killswitch "the guard was $_gb and is OPEN after the rollback: run 'tsem set german' (or fix) before using the network"; else pass rollback.killswitch "guard was $_gb, is $S_guard (rollback did not open the kill switch)"; fi
+	if [ "$_gb" != open ] && [ "$S_guard" = open ]; then fail rollback.killswitch "the guard was $_gb and is OPEN after the rollback: run 'tsem set exit' (or fix) before using the network"; else pass rollback.killswitch "guard was $_gb, is $S_guard (rollback did not open the kill switch)"; fi
 	finish
 }
 cmd_return_to_direct() {
@@ -761,8 +761,8 @@ cmd_return_to_direct() {
 }
 cmd_activate() {
 	[ "${1:-}" = --confirm-activate ] || refuse "activate needs --confirm-activate"
-	sect "ACTIVATE (boot links, GL hook replacement, initial mode german, start)"
-	_o=$(inst_sh "$REPO/install.sh" --yes --enable --replace-gl-hook --initial-mode german 2>&1); _rc=$?
+	sect "ACTIVATE (boot links, GL hook replacement, initial mode exit, start)"
+	_o=$(inst_sh "$REPO/install.sh" --yes --enable --replace-gl-hook --initial-mode exit 2>&1); _rc=$?
 	echo "$_o" | tail -n 10 | while IFS= read -r _l; do info activate.log "$_l"; done
 	[ "$_rc" -eq 0 ] && pass activate.install "enabled" || { fail activate.install "install.sh failed (rc $_rc)"; finish; }
 	"$INITD/tsem" start >/dev/null 2>&1 && pass activate.start "service started" || fail activate.start "service did not start"
@@ -795,10 +795,10 @@ need_tests_ok() {
 	if ps w 2>/dev/null | grep -v grep | grep -q 'tsem daemon'; then refuse "a tsem daemon is running"; fi
 	[ -n "$(installed_version)" ] && [ "$(installed_version)" = "$(stage_version)" ] || refuse "the staged version ($(stage_version)) is not installed (installed: '$(installed_version)')"
 }
-need_german() {
+need_exit() {
 	snap
-	if [ "$S_mode" = german ] && [ "$S_guard" = german ] && { [ "$S_state" = PRIMARY_ACTIVE ] || [ "$S_state" = SECONDARY_ACTIVE ]; }; then return 0; fi
-	fail precondition "need mode german with an active exit node (mode=$S_mode state=$S_state guard=$S_guard): run t00 first"
+	if [ "$S_mode" = exit ] && [ "$S_guard" = exit ] && { [ "$S_state" = PRIMARY_ACTIVE ] || [ "$S_state" = SECONDARY_ACTIVE ]; }; then return 0; fi
+	fail precondition "need mode exit with an active exit node (mode=$S_mode state=$S_state guard=$S_guard): run t00 first"
 	return 1
 }
 # wait_state "STATE1 STATE2" MAXSECONDS: ticks with the fault simulation, samples the guard every round
@@ -809,7 +809,7 @@ wait_state() {
 		do_tick
 		snap
 		SAMPLES=$((SAMPLES + 1))
-		case $S_guard in german | blocked) ;; *) BADSAMPLES="$BADSAMPLES $S_guard@$((SAMPLES))" ;; esac
+		case $S_guard in exit | blocked) ;; *) BADSAMPLES="$BADSAMPLES $S_guard@$((SAMPLES))" ;; esac
 		for _w in $_want; do [ "$S_state" = "$_w" ] && return 0; done
 		[ $(($(now) - _t0)) -lt "$_max" ] || return 1
 		ka
@@ -817,7 +817,7 @@ wait_state() {
 	done
 }
 guard_report() { # id
-	if [ -z "$BADSAMPLES" ]; then pass "$1" "guard was german/blocked in all $SAMPLES samples (never open)"; else fail "$1" "guard was not german/blocked in samples:$BADSAMPLES (leak risk)"; fi
+	if [ -z "$BADSAMPLES" ]; then pass "$1" "guard was exit/blocked in all $SAMPLES samples (never open)"; else fail "$1" "guard was not exit/blocked in samples:$BADSAMPLES (leak risk)"; fi
 }
 
 # ---- leak probes: a probe that cannot run proves nothing, so it is never a PASS ----
@@ -838,7 +838,7 @@ route_class() {
 	*) echo inconclusive ;;
 	esac
 }
-egress_ip() { # public IP of the router's own request (through the exit node when german)
+egress_ip() { # public IP of the router's own request (through the exit node when exit)
 	for _u in https://1.1.1.1/cdn-cgi/trace; do
 		_t=$(curl -fsS --connect-timeout 5 --max-time 8 "$_u" 2>/dev/null) && { printf '%s\n' "$_t" | sed -n 's/^ip=//p' | head -n 1; return 0; }
 	done
@@ -846,9 +846,9 @@ egress_ip() { # public IP of the router's own request (through the exit node whe
 }
 
 t00_activate() {
-	sect "t00 activate german (CHANGES routing for all LAN clients: they now use the exit node; if both nodes fail they have no Internet)"
+	sect "t00 activate exit (CHANGES routing for all LAN clients: they now use the exit node; if both nodes fail they have no Internet)"
 	snap; info t00.before "mode=$S_mode state=$S_state guard=$S_guard"
-	"$TSEM" set german >/dev/null 2>&1 || warn t00.set "tsem set german returned non-zero"
+	"$TSEM" set exit >/dev/null 2>&1 || warn t00.set "tsem set exit returned non-zero"
 	FP='' FS=''
 	wait_state "PRIMARY_ACTIVE SECONDARY_ACTIVE" "${AR_T00_MAX:-120}" || true
 	snap
@@ -857,18 +857,18 @@ t00_activate() {
 	SECONDARY_ACTIVE) warn t00.state "SECONDARY_ACTIVE: the primary exit node is not usable (see status)" ;;
 	*) fail t00.state "state $S_state after activation (guard $S_guard: the kill switch holds, but no exit node is active)" ;;
 	esac
-	[ "$S_guard" = german ] || [ "$S_guard" = blocked ] && pass t00.guard "guard=$S_guard kill_switch_active=$S_ks" || fail t00.guard "guard=$S_guard"
+	[ "$S_guard" = exit ] || [ "$S_guard" = blocked ] && pass t00.guard "guard=$S_guard kill_switch_active=$S_ks" || fail t00.guard "guard=$S_guard"
 	[ "$S_leak" = false ] && pass t00.leak "leak_risk=false" || fail t00.leak "leak_risk=$S_leak"
 	guard_report t00.never_open
 	_st=$("$TSEM" selftest 2>&1); _r=$?
 	echo "$_st" | grep -E '^(WARN|FAIL)' | while IFS= read -r _l; do info t00.selftest "$_l"; done
 	[ "$_r" -eq 0 ] && pass t00.selftest "selftest without failures" || fail t00.selftest "selftest failures (rc $_r)"
-	hold german-steady
+	hold exit-steady
 }
 
 t01_primary() {
-	sect "t01 primary exit node in use (read-only evidence in german)"
-	need_german || return 0
+	sect "t01 primary exit node in use (read-only evidence in exit)"
+	need_exit || return 0
 	if [ "$S_state" = PRIMARY_ACTIVE ]; then pass t01.primary "PRIMARY_ACTIVE"
 	elif [ "${AR_STRICT_PRIMARY:-0}" = 1 ]; then fail t01.primary "state $S_state: the primary exit node is not verified (acceptance requires PRIMARY_ACTIVE; see 'primary_probe' in tsem status and the nodes-check output)"
 	else warn t01.primary "state $S_state (secondary in use)"; fi
@@ -884,7 +884,7 @@ t01_primary() {
 	info t01.series "router-own HTTPS requests, $_n samples ${_gap}s apart:$_line"
 	if [ "$_ok" -eq "$_n" ]; then pass t01.egress "router-own HTTPS request left via IP $_ip in $_ok/$_n samples (compare with the Mac observation and the baseline WAN IP)"
 	elif [ "$_last" = ok ] && [ "$_ok" -gt 0 ]; then warn t01.egress "INTERMITTENT egress: $_ok/$_n samples worked (last ok via $_ip): the path through the exit node is unstable"
-	else fail t01.egress "router-own HTTPS request failed in german ($_ok/$_n samples worked, last one failed)"; fi
+	else fail t01.egress "router-own HTTPS request failed in exit ($_ok/$_n samples worked, last one failed)"; fi
 	echo "ROUTER_EGRESS_IP=${_ip:-}"
 	ip rule show 2>/dev/null | grep -q 'iif br-lan' && pass t01.rule "policy-routing guard rules present" || fail t01.rule "no 'iif br-lan' ip rule: layer 1 missing"
 	ip rule show 2>/dev/null | grep -Eq 'prohibit|unreachable|blackhole' && pass t01.deny "deny rule present (fail-closed layer 1)" || fail t01.deny "no deny rule"
@@ -893,7 +893,7 @@ t01_primary() {
 
 t02_failover() {
 	sect "t02 failover primary -> secondary -> primary (CHANGES the exit node twice; the primary is only SIMULATED as down by an identity mismatch inside the foreground ticks, no tailnet/firewall fault)"
-	need_german || return 0
+	need_exit || return 0
 	[ -n "$S_secondary" ] && [ "$S_secondary" != none ] || { skip t02.secondary "no secondary configured"; return 0; }
 	SAMPLES=0 BADSAMPLES=''
 	FP=$FAULT_NAME_P FS=''
@@ -914,13 +914,13 @@ t02_failover() {
 
 t03_both_down() {
 	sect "t03 BOTH exit nodes down (LAN loses Internet by design; must be BLOCKED, never a WAN fallback)"
-	need_german || return 0
+	need_exit || return 0
 	SAMPLES=0 BADSAMPLES=''
-	# positive control: the same probe must SUCCEED in german, otherwise a later failure proves nothing
+	# positive control: the same probe must SUCCEED in exit, otherwise a later failure proves nothing
 	CURL_CONTROL=none
 	if ! have curl; then CURL_CONTROL="curl is not installed"
-	elif [ -n "$(egress_ip)" ]; then CURL_CONTROL=ok; pass t03.curl_control "curl reaches the Internet through the exit node in german (positive control)"
-	else CURL_CONTROL="curl does not work in german"; fail t03.curl_control "positive control failed: curl does not reach the Internet in german, the BLOCKED leak test cannot be trusted"; fi
+	elif [ -n "$(egress_ip)" ]; then CURL_CONTROL=ok; pass t03.curl_control "curl reaches the Internet through the exit node in exit (positive control)"
+	else CURL_CONTROL="curl does not work in exit"; fail t03.curl_control "positive control failed: curl does not reach the Internet in exit, the BLOCKED leak test cannot be trusted"; fi
 	FP=$FAULT_NAME_P FS=$FAULT_NAME_S
 	if wait_state "BLOCKED" "${AR_T03_MAX:-240}"; then pass t03.blocked "state BLOCKED reached"; else fail t03.blocked "state $S_state, expected BLOCKED"; fi
 	guard_report t03.never_open
@@ -932,10 +932,10 @@ t03_both_down() {
 	ok)
 		case $(probe_https https://1.1.1.1/cdn-cgi/trace) in
 		reached) fail t03.router_egress "router-own HTTPS request SUCCEEDED while BLOCKED: unprotected WAN path" ;;
-		blocked) pass t03.router_egress "router-own HTTPS request fails while BLOCKED (curl worked in german before, so this failure is real)" ;;
+		blocked) pass t03.router_egress "router-own HTTPS request fails while BLOCKED (curl worked in exit before, so this failure is real)" ;;
 		*) fail t03.router_egress "curl failed in a way that does not show a blocked path (inconclusive): NOT counted as a pass" ;;
 		esac ;;
-	*) fail t03.router_egress "no working curl positive control in german ($CURL_CONTROL): the leak test is inconclusive, NOT a pass" ;;
+	*) fail t03.router_egress "no working curl positive control in exit ($CURL_CONTROL): the leak test is inconclusive, NOT a pass" ;;
 	esac
 	have ip || fail t03.lan_route "ip is missing: forwarded LAN traffic cannot be checked"
 	if have ip; then
@@ -955,11 +955,11 @@ t03_both_down() {
 }
 
 t04_dns() {
-	sect "t04 DNS (german)"
-	need_german || return 0
+	sect "t04 DNS (exit)"
+	need_exit || return 0
 	_st=$("$TSEM" selftest 2>&1)
 	echo "$_st" | grep -i 'dns' | while IFS= read -r _l; do info t04.selftest "$_l"; done
-	if have nslookup && nslookup example.com >/dev/null 2>&1; then pass t04.resolve "router resolves example.com in german"; else fail t04.resolve "router cannot resolve example.com"; fi
+	if have nslookup && nslookup example.com >/dev/null 2>&1; then pass t04.resolve "router resolves example.com in exit"; else fail t04.resolve "router cannot resolve example.com"; fi
 	_rg=$(have ip && ip route get 8.8.8.8 2>&1)
 	case $(route_class "$_rg") in
 	tunnel) pass t04.hardcoded "a hard-coded resolver (8.8.8.8) is reached through the tunnel: $_rg" ;;
@@ -972,8 +972,8 @@ t04_dns() {
 }
 
 t05_ipv6() {
-	sect "t05 IPv6 (german)"
-	need_german || return 0
+	sect "t05 IPv6 (exit)"
+	need_exit || return 0
 	if [ ! -e /proc/net/if_inet6 ] || ! ip -6 addr show scope global 2>/dev/null | grep -q inet6; then warn t05.ipv6 "no global IPv6 on this router: IPv6 leaks cannot be tested here"; hold ipv6; return 0; fi
 	have ip6tables && ip6tables -S TSEM_FWD >/dev/null 2>&1 && pass t05.chain "ip6tables chain TSEM_FWD present" || fail t05.chain "ip6tables TSEM_FWD missing: IPv6 is not covered"
 	ip -6 rule show 2>/dev/null | grep -Eq 'prohibit|unreachable|blackhole' && pass t05.deny "IPv6 deny rule present" || fail t05.deny "no IPv6 deny rule"
@@ -987,11 +987,11 @@ t05_ipv6() {
 }
 
 t06_fastpath() {
-	sect "t06 SFE / fast path / flow offloading (german)"
-	need_german || return 0
+	sect "t06 SFE / fast path / flow offloading (exit)"
+	need_exit || return 0
 	if ! have lsmod || [ -z "$(lsmod 2>/dev/null)" ]; then fail t06.lsmod "lsmod is missing or prints nothing: loaded fast-path modules cannot be checked (NOT a pass)"; hold fastpath; return 0; fi
 	_mods=$(lsmod 2>/dev/null | awk '{print $1}' | grep -E '^(shortcut_fe|shortcut_fe_cm|shortcut_fe_drv|shortcut_fe_ipv6|fast_classifier|sfe_|ecm|qca_nss_ecm)' | tr '\n' ' ')
-	[ -z "$_mods" ] && pass t06.modules "no fast-path module loaded while the guard is closed" || fail t06.modules "fast-path module(s) loaded in german: $_mods (established flows can bypass the kill switch)"
+	[ -z "$_mods" ] && pass t06.modules "no fast-path module loaded while the guard is closed" || fail t06.modules "fast-path module(s) loaded in exit: $_mods (established flows can bypass the kill switch)"
 	if [ -r "${BK:-/nonexistent}/lsmod.txt" ] || [ -s "$AR_RUN/backup.dir" ]; then
 		_bd=$(cat "$AR_RUN/backup.dir" 2>/dev/null)
 		if [ -r "$_bd/lsmod.txt" ] && grep -Eq '^(shortcut_fe|fast_classifier|sfe_|ecm|qca_nss_ecm)' "$_bd/lsmod.txt"; then
@@ -1003,7 +1003,7 @@ t06_fastpath() {
 	if [ -z "$_fw" ]; then fail t06.flowoffload "iptables is missing or lists no FORWARD rules: flow offloading cannot be checked (NOT a pass)"
 	elif printf '%s\n' "$_fw" | grep -q FLOWOFFLOAD; then fail t06.flowoffload "a FLOWOFFLOAD rule is present in FORWARD"
 	else pass t06.flowoffload "no FLOWOFFLOAD rule in FORWARD"; fi
-	[ "$S_guard" = german ] && pass t06.guard "guard consistent (german): not reported inconsistent by the fast-path check" || fail t06.guard "guard=$S_guard"
+	[ "$S_guard" = exit ] && pass t06.guard "guard consistent (exit): not reported inconsistent by the fast-path check" || fail t06.guard "guard=$S_guard"
 }
 
 sampler_start() { # background sampler of both protection layers during a disturbance
@@ -1042,27 +1042,27 @@ report_window() { # id TOTAL L1 L2 BOTH
 
 t07_fwreload() {
 	sect "t07 firewall reload (fw3 flushes the built-in chains; layer 1 must hold; the include must restore layer 2)"
-	need_german || return 0
+	need_exit || return 0
 	SAMPLES=0 BADSAMPLES=''
 	hold fwreload-begin
 	sampler_start
 	"$INITD/firewall" reload >/dev/null 2>&1; _rc=$?
 	_t0=$(now)
 	_ok=0
-	while [ $(($(now) - _t0)) -lt "${AR_RELOAD_WAIT:-15}" ]; do snap; [ "$S_guard" = german ] && { _ok=1; break; }; waitt 1; done
+	while [ $(($(now) - _t0)) -lt "${AR_RELOAD_WAIT:-15}" ]; do snap; [ "$S_guard" = exit ] && { _ok=1; break; }; waitt 1; done
 	_r=$(sampler_stop)
 	[ "$_rc" -eq 0 ] && pass t07.reload "firewall reload finished (rc 0)" || warn t07.reload "firewall reload rc $_rc"
-	[ "$_ok" -eq 1 ] && pass t07.restored "guard back to german after the reload (include re-applied layer 2)" || fail t07.restored "guard=$S_guard after ${AR_RELOAD_WAIT:-15}s: the include did not restore the kill switch"
+	[ "$_ok" -eq 1 ] && pass t07.restored "guard back to exit after the reload (include re-applied layer 2)" || fail t07.restored "guard=$S_guard after ${AR_RELOAD_WAIT:-15}s: the include did not restore the kill switch"
 	# shellcheck disable=SC2046
 	set -- $(printf '%s' "$_r" | sed 's/[A-Z0-9]*=//g')
 	report_window t07 "${1:-0}" "${2:-0}" "${3:-0}" "${4:-0}"
 	hold fwreload-end
-	need_german >/dev/null 2>&1 && pass t07.state "state unchanged: $S_state" || warn t07.state "state after reload: $S_state"
+	need_exit >/dev/null 2>&1 && pass t07.state "state unchanged: $S_state" || warn t07.state "state after reload: $S_state"
 }
 
 t08_tsrestart() {
 	sect "t08 tailscale restart (the exit node disappears; the guard must stay closed; the exit node must come back)"
-	need_german || return 0
+	need_exit || return 0
 	if [ "${AR_SSH_PATH:-unknown}" = tailnet ] && [ "${AR_ALLOW_TAILNET:-0}" != 1 ]; then skip t08.restart "this SSH session runs over Tailscale and would be cut: reconnect via the LAN address"; return 0; fi
 	SAMPLES=0 BADSAMPLES=''
 	hold tsrestart-begin
@@ -1096,7 +1096,7 @@ cmd_test() {
 	# the end state of every test run is a closed kill switch
 	snap
 	case $S_guard in
-	german | blocked) pass final.killswitch "end state: guard=$S_guard (kill switch closed)" ;;
+	exit | blocked) pass final.killswitch "end state: guard=$S_guard (kill switch closed)" ;;
 	*) fail final.killswitch "end state guard=$S_guard: NOT closed (run: recover)" ;;
 	esac
 	finish
@@ -1249,7 +1249,7 @@ cmd_extnet_check() {
 # Proves the integration chain end to end: physical switch -> GL hook -> tsem hook -> `tsem set <mode> --source hw` -> state.
 cmd_switch_watch() {
 	_want=${1:-}; _max=${2:-${AR_SWITCH_MAX:-120}}
-	case $_want in off) _wmode=direct ;; on) _wmode=german ;; *) refuse "usage: switch-watch off|on [seconds]" ;; esac
+	case $_want in off) _wmode=direct ;; on) _wmode=exit ;; *) refuse "usage: switch-watch off|on [seconds]" ;; esac
 	[ -x "$TSEM" ] || refuse "tsem is not installed"
 	sect "hardware switch event: position $_want must lead to mode $_wmode (source hw)"
 	_s=$("$TSEM" status 2>/dev/null); _b=$(kv "$_s" seq); info switch.baseline "seq=${_b:-?} mode=$(kv "$_s" mode) source=$(kv "$_s" source) hw_state=$(kv "$_s" hw_state) hw_match=$(kv "$_s" hw_match)"
@@ -1279,8 +1279,8 @@ cmd_switch_watch() {
 			case $S_state in PRIMARY_ACTIVE | SECONDARY_ACTIVE) break ;; esac
 			armed && ka; waitt 3; _j=$((_j + 3))
 		done
-		case $S_guard in none | open | inconsistent) fail switch.guard "guard is $S_guard in mode german" ;; *) pass switch.guard "guard $S_guard stayed closed during activation (fail-closed)" ;; esac
-		case $S_state in PRIMARY_ACTIVE | SECONDARY_ACTIVE) pass switch.active "german active via $S_exit ($S_state)" ;; *) fail switch.active "german not active after the switch (state $S_state, guard $S_guard stays closed)" ;; esac
+		case $S_guard in none | open | inconsistent) fail switch.guard "guard is $S_guard in mode exit" ;; *) pass switch.guard "guard $S_guard stayed closed during activation (fail-closed)" ;; esac
+		case $S_state in PRIMARY_ACTIVE | SECONDARY_ACTIVE) pass switch.active "exit active via $S_exit ($S_state)" ;; *) fail switch.active "exit not active after the switch (state $S_state, guard $S_guard stays closed)" ;; esac
 	fi
 	finish
 }
@@ -1293,32 +1293,32 @@ cmd_direct_path_check() {
 	# 1. the command that opens the kill switch exists in the live controller and in the staged one
 	if [ -x "$TSEM" ] && grep -q 'direct' "$TSEM" 2>/dev/null; then pass direct.path.live "live controller $TSEM supports the direct mode"; else fail direct.path.live "live controller $TSEM missing or without direct mode"; fi
 	if [ -f "$REPO/src/usr/sbin/tsem" ] && grep -q 'direct' "$REPO/src/usr/sbin/tsem"; then pass direct.path.staged "the controller to be installed supports the direct mode"; else fail direct.path.staged "the staged controller has no direct mode"; fi
-	if "$TSEM" intent-check >/dev/null 2>&1; then pass direct.path.intent "the saved mode is readable (no 'blocked because the intent is unreadable' surprise)"; else fail direct.path.intent "the live intent is invalid: fix it with 'tsem set german|direct' first"; fi
+	if "$TSEM" intent-check >/dev/null 2>&1; then pass direct.path.intent "the saved mode is readable (no 'blocked because the intent is unreadable' surprise)"; else fail direct.path.intent "the live intent is invalid: fix it with 'tsem set exit|direct' first"; fi
 	# 2. the tools the real DIRECT switch-over needs
 	_miss=''
 	for _c in iptables ip flock awk; do have "$_c" || _miss="$_miss $_c"; done
 	[ ! -e /proc/net/if_inet6 ] || have ip6tables || _miss="$_miss ip6tables"
 	[ -z "$_miss" ] && pass direct.path.tools "iptables, ip, flock, awk present (ip6tables where IPv6 is enabled)" || fail direct.path.tools "missing tools for the DIRECT switch-over:$_miss"
 	have tailscale && pass direct.path.tailscale "tailscale CLI present (the exit node is cleared first on DIRECT)" || warn direct.path.tailscale "tailscale CLI not found: clearing the exit node would fail"
-	# 3. the staged code, run for real on a MOCK backend in a throw-away directory: german -> direct, and the fail-closed rule
+	# 3. the staged code, run for real on a MOCK backend in a throw-away directory: exit -> direct, and the fail-closed rule
 	_sim=$(mktemp -d 2>/dev/null) || { fail direct.path.sim "cannot create a temp directory"; finish; }
 	mkdir -p "$_sim/m" "$_sim/r" "$_sim/s"
 	_t() { env TSEM_BACKEND=mock TSEM_MOCK_DIR="$_sim/m" TSEM_RUN_DIR="$_sim/r" TSEM_STATE_DIR="$_sim/s" TSEM_LIBDIR="$REPO/src/usr/lib/tsem" \
 		TSEM_CONF=/nonexistent TSEM_SYSLOG=0 TSEM_PRIMARY=100.64.0.1 TSEM_SECONDARY=100.64.0.2 TSEM_SET_TICK_DELAY=0 TSEM_NOW="${_sn:-1790000000}" sh "$REPO/src/usr/sbin/tsem" "$@"; }
 	_sn=1790000000
-	_t set german --no-wait >/dev/null 2>&1
+	_t set exit --no-wait >/dev/null 2>&1
 	_i=0; while [ "$_i" -lt 6 ]; do _t tick >/dev/null 2>&1; _sn=$((_sn + 5)); _i=$((_i + 1)); done
 	_ss=$(_t status 2>/dev/null)
-	[ "$(kv "$_ss" state)" = PRIMARY_ACTIVE ] && pass direct.path.sim.german "simulated german reaches PRIMARY_ACTIVE with the guard $(kv "$_ss" guard)" || fail direct.path.sim.german "simulated german did not become active: state=$(kv "$_ss" state)"
+	[ "$(kv "$_ss" state)" = PRIMARY_ACTIVE ] && pass direct.path.sim.exit "simulated exit reaches PRIMARY_ACTIVE with the guard $(kv "$_ss" guard)" || fail direct.path.sim.exit "simulated exit did not become active: state=$(kv "$_ss" state)"
 	_dm=direct; _t set "$_dm" >/dev/null 2>&1; _ss=$(_t status 2>/dev/null)
 	if [ "$(kv "$_ss" mode)" = direct ] && [ "$(kv "$_ss" guard)" = open ] && [ "$(kv "$_ss" exit_node)" = none ]; then pass direct.path.sim.direct "simulated switch to direct: mode direct, guard open, exit node cleared"; else fail direct.path.sim.direct "simulated switch to direct ended in mode=$(kv "$_ss" mode) guard=$(kv "$_ss" guard) exit=$(kv "$_ss" exit_node)"; fi
-	# fail-closed: both nodes down in german must never end in DIRECT by itself
+	# fail-closed: both nodes down in exit must never end in DIRECT by itself
 	rm -rf "$_sim/m" "$_sim/r" "$_sim/s"; mkdir -p "$_sim/m/down" "$_sim/r" "$_sim/s"
 	: >"$_sim/m/down/100.64.0.1"; : >"$_sim/m/down/100.64.0.2"
-	_sn=1790000000; _t set german --no-wait >/dev/null 2>&1
+	_sn=1790000000; _t set exit --no-wait >/dev/null 2>&1
 	_i=0; while [ "$_i" -lt 12 ]; do _t tick >/dev/null 2>&1; _sn=$((_sn + 5)); _i=$((_i + 1)); done
 	_ss=$(_t status 2>/dev/null)
-	if [ "$(kv "$_ss" mode)" = german ] && [ "$(kv "$_ss" guard)" = blocked ] && [ "$(kv "$_ss" state)" = BLOCKED ]; then pass direct.path.sim.noauto "simulated: both exit nodes down -> BLOCKED, mode stays german, no automatic DIRECT"; else fail direct.path.sim.noauto "simulated outage ended in mode=$(kv "$_ss" mode) state=$(kv "$_ss" state) guard=$(kv "$_ss" guard)"; fi
+	if [ "$(kv "$_ss" mode)" = exit ] && [ "$(kv "$_ss" guard)" = blocked ] && [ "$(kv "$_ss" state)" = BLOCKED ]; then pass direct.path.sim.noauto "simulated: both exit nodes down -> BLOCKED, mode stays exit, no automatic DIRECT"; else fail direct.path.sim.noauto "simulated outage ended in mode=$(kv "$_ss" mode) state=$(kv "$_ss" state) guard=$(kv "$_ss" guard)"; fi
 	rm -rf "$_sim"
 	# 4. the physical switch OFF position goes the same way, and recovery never opens the kill switch
 	if grep -q 'direct' "$REPO/contrib/tsem-switch.sh" 2>/dev/null && grep -q -- '--source hw' "$REPO/contrib/tsem-switch.sh" 2>/dev/null; then pass direct.path.hook "the staged switch hook maps OFF to direct (source hw)"; else fail direct.path.hook "the staged switch hook does not map OFF to direct"; fi

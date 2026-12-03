@@ -28,7 +28,7 @@ test_rc4_to_final_upgrade_keeps_config_and_intent_integrates_hook_and_boot_link_
 	assert_eq version "$_fin" "$(sed -n 's/^version=//p' "$RT/etc/tsem/install.manifest")"
 	assert_eq conf-byte-for-byte "$_conf" "$(md5sum <"$RT/etc/tsem/tsem.conf")"
 	assert_eq intent-byte-for-byte "$_intent" "$(md5sum <"$RT/etc/tsem/intent")"
-	grep -q "mode=german" "$RT/etc/tsem/intent" 2>/dev/null || grep -q german "$RT/etc/tsem/intent" || fail "the german intent was lost"
+	grep -q "mode=german" "$RT/etc/tsem/intent" || fail "the exit intent was lost (the file of the old version stays untouched; the new version reads german as exit)"
 	# F04/F05: hook (v2) and boot links integrated, no manual step
 	grep -q 'tsem-switch-hook v2' "$RT/etc/gl-switch.d/tailscale-de.sh" || fail "the Final hook was not installed by the upgrade"
 	[ -L "$RT/etc/rc.d/S18tsem" ] && [ -L "$RT/etc/rc.d/K10tsem" ] || fail "boot links missing after the upgrade"

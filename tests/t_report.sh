@@ -6,7 +6,7 @@ _rj() { tsem report --json "$@"; }
 _jn() { printf '%s' "$1" | sed -n "s/.*\"$2\":\([0-9]*\).*/\1/p" | head -n1; }
 
 test_history_records_state_changes_once_and_marks_the_boot() {
-	go_german
+	go_exit
 	_h=$(cat "$TSEM_STATE_DIR/history")
 	assert_contains boot "|BOOT" "$_h"
 	assert_contains primary "|PRIMARY_ACTIVE" "$_h"
@@ -24,7 +24,7 @@ test_history_records_state_changes_once_and_marks_the_boot() {
 
 test_history_ignores_a_clock_that_is_not_set_yet() {
 	export TSEM_NOW=1000
-	go_german
+	go_exit
 	[ ! -s "$TSEM_STATE_DIR/history" ] || fail "nothing may be recorded before the clock is set: $(cat "$TSEM_STATE_DIR/history")"
 }
 

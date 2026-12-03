@@ -1,7 +1,7 @@
 # Operations: exit nodes, hardware switch, polling load
 
 ## Exit nodes
-Primary `exit-a`, secondary `exit-b`: name and IP must match, node online and an approved exit node (`tsem verify-nodes`, read-only, rc 0/1). `tsem set german` is refused (rc 2) without a valid primary IP. A node failing the identity check is never selected; there is no automatic choice of other nodes, and both failing means BLOCKED, never DIRECT. tsem calls only `tailscale set --exit-node=<ip|empty>`, `status --json`, `debug prefs` and `ping`; it never changes the router's own exit-node advertisement (test-enforced).
+Primary `exit-a`, secondary `exit-b`: name and IP must match, node online and an approved exit node (`tsem verify-nodes`, read-only, rc 0/1). `tsem set exit` is refused (rc 2) without a valid primary IP. A node failing the identity check is never selected; there is no automatic choice of other nodes, and both failing means BLOCKED, never DIRECT. tsem calls only `tailscale set --exit-node=<ip|empty>`, `status --json`, `debug prefs` and `ping`; it never changes the router's own exit-node advertisement (test-enforced).
 
 ## Hardware switch (F04)
 
@@ -11,7 +11,7 @@ What is proven and what is not, in one place:
 
 | Fact | Status |
 |---|---|
-| The hook maps `on|off|1|0|true|false|german|exit|split|direct` (OFF, split and direct all mean SPLIT) (argument 1, then the variable `action`, then `ACTION`) to `tsem set german|split --source hw`; anything else is ignored; the controller serialises events, last action wins. The hook no longer passes `--if-mode` (the option stays available for scripts) | **tested** (`tests/t_hook.sh`) |
+| The hook maps `on|off|1|0|true|false|exit|exit|split|direct` (OFF, split and direct all mean SPLIT) (argument 1, then the variable `action`, then `ACTION`) to `tsem set exit|split --source hw`; anything else is ignored; the controller serialises events, last action wins. The hook no longer passes `--if-mode` (the option stays available for scripts) | **tested** (`tests/t_hook.sh`) |
 | The firmware calls `/etc/gl-switch.d/<selected function>` with `on|off` when the toggle button moves, and the router's UI setting selects `tailscale-de` | **community-documented, NOT confirmed on firmware 4.11.0**; acceptance step `hw.event` proves it (see below) |
 | The physical position can be read by software | **unknown for the GL-MT3000**; optional readers are provided but not configured by default |
 | The switch always wins, also after a reboot (`TSEM_HW_AT_BOOT=switch`), on a real router | unit and hook tests only; **NOT TESTED on real hardware** with this mapping (ON = EXIT, OFF = SPLIT) |
@@ -39,7 +39,7 @@ What is proven and what is not, in one place:
 
 ### Acceptance on the router (cannot be shown without it)
 1. `echo trace > /etc/tsem/hook.mode`, move the switch both ways, read `logread | grep tsem-hook`: shows how the firmware really calls the hook (arguments, `action`). Remove the file afterwards.
-2. Move the switch ON then OFF: `tsem status` shows `mode=german` and then `mode=split`, `hw_source=event`, `hw_match=yes`, and `source=hw`. Repeat it while the mode is DIRECT and BLOCKED: the move must replace them.
+2. Move the switch ON then OFF: `tsem status` shows `mode=exit` and then `mode=split`, `hw_source=event`, `hw_match=yes`, and `source=hw`. Repeat it while the mode is DIRECT and BLOCKED: the move must replace them.
 3. Reboot with the switch at each position: after the firmware's report the mode follows the switch (EXIT or SPLIT); with `TSEM_HW_AT_BOOT=last` it follows the stored intent.
 4. Optional: find a readable position source (`tsem hw-probe` lists sysfs GPIO and input candidates read-only) and set `TSEM_HW_GPIO_VALUE`/`TSEM_HW_GPIO_ON`.
 ## Polling

@@ -80,9 +80,9 @@ async def test_switch_changes_the_real_controller_and_shows_what_was_reached(has
     await hass.services.async_call("switch", "turn_on", {"entity_id": SWITCH}, blocking=True)
     await hass.async_block_till_done()
     st = status(tsem_env)
-    assert st["mode"] == "german" and st["source"] == "ha"  # the controller records WHO asked
+    assert st["mode"] == "exit" and st["source"] == "ha"  # the controller records WHO asked
     assert hass.states.get(SWITCH).state == "on"
-    assert hass.states.get(S_MODE).state == "german"
+    assert hass.states.get(S_MODE).state == "exit"
     assert hass.states.get(B_KILL).state == "on"
     await hass.services.async_call("switch", "turn_off", {"entity_id": SWITCH}, blocking=True)
     await hass.async_block_till_done()
@@ -93,10 +93,10 @@ async def test_changes_made_elsewhere_reach_home_assistant(hass, router, tsem_en
     """CLI and the hardware switch hook change the mode behind HA's back; the next poll shows it."""
     entry = await setup_entry(hass, router, tsem_env)
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    tsem(tsem_env, "set", "german", "--no-wait", "--source", "cli")
+    tsem(tsem_env, "set", "exit", "--no-wait", "--source", "cli")
     await coordinator.async_refresh()
     await hass.async_block_till_done()
-    assert hass.states.get(S_MODE).state == "german" and hass.states.get(SWITCH).state == "on"
+    assert hass.states.get(S_MODE).state == "exit" and hass.states.get(SWITCH).state == "on"
     hook = os.path.join(tsem_env["ROOT"], "contrib/tsem-switch.sh")
     run(tsem_env, "sh", hook, "off")
     await coordinator.async_refresh()
@@ -119,10 +119,10 @@ async def test_router_down_marks_entities_unavailable_but_keeps_the_connection_s
 
 async def test_reload_and_restart_recover_the_same_state(hass, router, tsem_env):
     entry = await setup_entry(hass, router, tsem_env)
-    tsem(tsem_env, "set", "german", "--no-wait", "--source", "cli")
+    tsem(tsem_env, "set", "exit", "--no-wait", "--source", "cli")
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get(S_MODE).state == "german" and hass.states.get(SWITCH).state == "on"
+    assert hass.states.get(S_MODE).state == "exit" and hass.states.get(SWITCH).state == "on"
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(SWITCH).state == "unavailable"
@@ -200,7 +200,7 @@ async def test_blueprint_alerts_on_failover_blocked_and_recovery_and_buttons_con
     coordinator = hass.data[DOMAIN][entry.entry_id]
     calls = await install_blueprint(hass)
     peers(tsem_env)
-    tsem(tsem_env, "set", "german", "--no-wait", "--source", "cli")
+    tsem(tsem_env, "set", "exit", "--no-wait", "--source", "cli")
     tick(tsem_env, 8)
     await refresh(hass, coordinator)
     assert hass.states.get(S_STATE).state == "PRIMARY_ACTIVE", hass.states.get(S_STATE).state
@@ -248,7 +248,7 @@ async def test_blueprint_without_the_direct_button_never_offers_or_executes_dire
     coordinator = hass.data[DOMAIN][entry.entry_id]
     calls = await install_blueprint(hass, allow_direct=False)
     peers(tsem_env)
-    tsem(tsem_env, "set", "german", "--no-wait", "--source", "cli")
+    tsem(tsem_env, "set", "exit", "--no-wait", "--source", "cli")
     tick(tsem_env, 8)
     await refresh(hass, coordinator)
     node_down(tsem_env, tsem_env["TSEM_PRIMARY"])
@@ -260,7 +260,7 @@ async def test_blueprint_without_the_direct_button_never_offers_or_executes_dire
     hass.bus.async_fire("mobile_app_notification_action", {"action": "TSEM_GO_DIRECT"})  # a stale button must not work either
     await hass.async_block_till_done()
     await refresh(hass, coordinator)
-    assert status(tsem_env)["mode"] == "german"
+    assert status(tsem_env)["mode"] == "exit"
 
 
 async def test_blueprint_reports_an_unreachable_router_only_after_the_delay(hass, router, tsem_env):
@@ -283,7 +283,7 @@ async def test_blocked_degraded_leak_and_unreachable_alerts_are_critical_while_f
     coordinator = hass.data[DOMAIN][entry.entry_id]
     calls = await install_blueprint(hass)
     peers(tsem_env)
-    tsem(tsem_env, "set", "german", "--no-wait", "--source", "cli")
+    tsem(tsem_env, "set", "exit", "--no-wait", "--source", "cli")
     tick(tsem_env, 8)
     await refresh(hass, coordinator)
     node_down(tsem_env, tsem_env["TSEM_PRIMARY"])
@@ -341,7 +341,7 @@ async def test_public_address_is_refreshed_after_a_mode_change_and_unknown_when_
     fake_curl(tmp_path, monkeypatch, "198.51.100.9", "Frankfurt, Germany")
     tsem_env["TSEM_NOW"] = str(int(tsem_env["TSEM_NOW"]) + 120)  # beyond the router's 5 s answer cache
     monkeypatch.setenv("TSEM_NOW", tsem_env["TSEM_NOW"])
-    tsem(tsem_env, "set", "german", "--no-wait", "--source", "cli")
+    tsem(tsem_env, "set", "exit", "--no-wait", "--source", "cli")
     tick(tsem_env, 8)
     await refresh(hass, coordinator)
     await hass.async_block_till_done()

@@ -69,7 +69,7 @@ test_existing_config_and_intent_are_preserved() {
 	mkroot; inst --yes
 	printf 'TSEM_PRIMARY=100.1.2.3\n' >"$RT/etc/tsem/tsem.conf"
 	( TSEM_STATE_DIR=$RT/etc/tsem TSEM_LIBDIR=$RT/usr/lib/tsem TSEM_RUN_DIR=$T/r TSEM_BACKEND=mock TSEM_MOCK_DIR=$T/m TSEM_CONF=/x TSEM_PRIMARY=100.1.2.3 TSEM_SYSLOG=0 \
-		sh -c 'mkdir -p $TSEM_RUN_DIR $TSEM_MOCK_DIR; sh '"$RT"'/usr/sbin/tsem set german --no-wait --source ha' >/dev/null 2>&1 )
+		sh -c 'mkdir -p $TSEM_RUN_DIR $TSEM_MOCK_DIR; sh '"$RT"'/usr/sbin/tsem set exit --no-wait --source ha' >/dev/null 2>&1 )
 	_i=$(md5sum <"$RT/etc/tsem/intent")
 	TSEM_INSTALL_STAMP=20260101-000002 inst --yes
 	assert_eq conf 'TSEM_PRIMARY=100.1.2.3' "$(cat "$RT/etc/tsem/tsem.conf")"

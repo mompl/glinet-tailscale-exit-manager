@@ -57,14 +57,21 @@ test_api_status_is_the_controllers_status() {
 	assert_eq ipv6 unverified "$(printf '%s' "$_o" | jget status.ipv6_protection)"
 }
 
-test_api_set_mode_german_reports_requested_and_reached() {
+test_api_set_mode_accepts_the_old_name_german() {
+	_api_setup
+	_o=$(api set_mode '{"mode":"german","source":"gui"}')
+	assert_eq requested exit "$(printf '%s' "$_o" | jget requested)"
+	assert_eq mode exit "$(printf '%s' "$_o" | jget status.mode)"
+}
+
+test_api_set_mode_exit_reports_requested_and_reached() {
 	_api_setup
 	# both exit nodes are down: the request is accepted, but the reply must NOT claim an active exit node
 	mdown "$P1"; mdown "$P2"
-	_o=$(api set_mode '{"mode":"german","source":"gui"}')
-	assert_eq requested german "$(printf '%s' "$_o" | jget requested)"
+	_o=$(api set_mode '{"mode":"exit","source":"gui"}')
+	assert_eq requested exit "$(printf '%s' "$_o" | jget requested)"
 	assert_eq src gui "$(printf '%s' "$_o" | jget status.source)"
-	assert_eq mode german "$(printf '%s' "$_o" | jget status.mode)"
+	assert_eq mode exit "$(printf '%s' "$_o" | jget status.mode)"
 	assert_eq active none "$(printf '%s' "$_o" | jget status.active_exit)"
 	assert_eq guard blocked "$(printf '%s' "$_o" | jget status.guard)"
 	tk 8
@@ -79,12 +86,12 @@ test_api_set_mode_german_reports_requested_and_reached() {
 
 test_api_direct_needs_explicit_confirmation() {
 	_api_setup
-	go_german 8
+	go_exit 8
 	_o=$(api set_mode '{"mode":"direct","source":"ha"}')
 	assert_eq ok false "$(printf '%s' "$_o" | jget ok)"
 	assert_eq code confirmation_required "$(printf '%s' "$_o" | jget code)"
-	assert_eq mode german "$(st mode)"
-	assert_eq guard german "$(guard)"
+	assert_eq mode exit "$(st mode)"
+	assert_eq guard exit "$(guard)"
 	_o=$(api set_mode '{"mode":"direct","source":"ha","confirm":true}')
 	assert_eq ok true "$(printf '%s' "$_o" | jget ok)"
 	assert_eq mode direct "$(st mode)"
@@ -94,23 +101,23 @@ test_api_direct_needs_explicit_confirmation() {
 
 test_api_rejects_invalid_arguments_without_side_effects() {
 	_api_setup
-	go_german 8
+	go_exit 8
 	_i=$(isum)
-	for _j in '{"mode":"open"}' '{"mode":""}' '{}' '{"mode":"german","source":"x y"}' '{"mode":"german","source":"hw"}' \
-		'{"mode":"german\"; touch '"$T"'/pwned; \""}' '{"mode":"german","source":"gui;touch '"$T"'/pwned"}' 'not json'; do
+	for _j in '{"mode":"open"}' '{"mode":""}' '{}' '{"mode":"exit","source":"x y"}' '{"mode":"exit","source":"hw"}' \
+		'{"mode":"exit\"; touch '"$T"'/pwned; \""}' '{"mode":"exit","source":"gui;touch '"$T"'/pwned"}' 'not json'; do
 		_o=$(api set_mode "$_j")
 		assert_eq "ok for $_j" false "$(printf '%s' "$_o" | jget ok)"
 	done
 	[ ! -e "$T/pwned" ] || fail "injection executed"
 	assert_eq intent "$_i" "$(isum)"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 	_o=$(api no_such_method)
 	assert_eq code not_found "$(printf '%s' "$_o" | jget code)"
 }
 
 test_api_failover_policy_and_failover_now() {
 	_api_setup
-	go_german 8
+	go_exit 8
 	_o=$(api set_failover '{"mode":"off","source":"gui"}')
 	assert_eq failover off "$(printf '%s' "$_o" | jget status.failover)"
 	_o=$(api set_failover '{"mode":"sometimes"}')
@@ -150,12 +157,12 @@ test_api_config_set_validates_and_persists() {
 
 test_api_config_set_never_opens_the_guard() {
 	_api_setup
-	go_german 8
+	go_exit 8
 	assert_eq state PRIMARY_ACTIVE "$(st state)"
 	_s=$(ev_seq)
 	api config_set '{"primary":"100.64.0.50","primary_name":"","secondary":"100.64.0.51"}' >/dev/null
 	assert_never_open_after "$_s"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 	assert_eq secondary 100.64.0.51 "$(api config_get | jget config.secondary)"
 }
 
@@ -179,13 +186,13 @@ test_api_config_set_edits_the_mode_name_and_the_blocked_subnets() {
 
 test_api_changing_the_blocked_subnets_while_protected_never_opens_the_guard() {
 	_api_setup
-	go_german 8
+	go_exit 8
 	assert_eq state PRIMARY_ACTIVE "$(st state)"
 	_s=$(ev_seq)
 	_o=$(api config_set '{"allow_subnets4":"10.9.0.0/24"}')
 	assert_eq ok true "$(printf '%s' "$_o" | jget ok)"
 	assert_never_open_after "$_s"
-	assert_eq mode german "$(st mode)"
+	assert_eq mode exit "$(st mode)"
 	assert_eq state PRIMARY_ACTIVE "$(st state)"
 }
 
@@ -230,19 +237,19 @@ test_api_concurrent_mode_changes_leave_a_consistent_state() {
 	_api_setup
 	_i=0
 	while [ "$_i" -lt 6 ]; do
-		if [ $((_i % 2)) -eq 0 ]; then api set_mode '{"mode":"german","source":"gui"}' >/dev/null 2>&1 &
+		if [ $((_i % 2)) -eq 0 ]; then api set_mode '{"mode":"exit","source":"gui"}' >/dev/null 2>&1 &
 		else api set_mode '{"mode":"direct","confirm":true,"source":"ha"}' >/dev/null 2>&1 & fi
 		_i=$((_i + 1))
 	done
 	wait
 	assert_rc intent-valid 0 tsem intent-check
 	_m=$(st mode)
-	case $_m in german | direct) ;; *) fail "mode is '$_m'" ;; esac
-	# the last writer wins and the guard matches it. german: the guard is 'blocked' until an exit node is proven and
-	# 'german' once the activation tick of the last writer has finished (a normal progression that depends only on
+	case $_m in exit | direct) ;; *) fail "mode is '$_m'" ;; esac
+	# the last writer wins and the guard matches it. exit: the guard is 'blocked' until an exit node is proven and
+	# 'exit' once the activation tick of the last writer has finished (a normal progression that depends only on
 	# timing); the invariant is that it is never open.
 	case $_m in
-	german) case $(guard) in blocked | german) ;; *) fail "guard in german must be blocked or german, got '$(guard)'" ;; esac ;;
+	exit) case $(guard) in blocked | exit) ;; *) fail "guard in exit must be blocked or exit, got '$(guard)'" ;; esac ;;
 	direct) assert_eq guard open "$(guard)" ;;
 	esac
 	assert_eq leak false "$(st leak_risk)"
@@ -452,9 +459,9 @@ test_api_set_mode_direct_with_a_duration_starts_the_timer_and_bad_ones_are_refus
 	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
 	_u=$(printf '%s' "$_r" | jget status.direct_until)
 	[ "$_u" -gt 0 ] || fail "the reply must show the timer (direct_until), got $_u"
-	assert_eq return german "$(printf '%s' "$_r" | jget status.direct_return)"
+	assert_eq return exit "$(printf '%s' "$_r" | jget status.direct_return)"
 	for _j in '{"mode":"direct","confirm":true,"duration":"0"}' '{"mode":"direct","confirm":true,"duration":"abc"}' '{"mode":"direct","confirm":true,"duration":"25h"}' \
-		'{"mode":"german","duration":"30m"}' '{"mode":"direct","confirm":true,"duration":"5;reboot"}'; do
+		'{"mode":"exit","duration":"30m"}' '{"mode":"direct","confirm":true,"duration":"5;reboot"}'; do
 		assert_eq "refused $_j" false "$(api set_mode "$_j" | jget ok)"
 	done
 	# DIRECT again without a duration removes the timer

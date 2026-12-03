@@ -18,27 +18,27 @@ test_intent_check_reports_reason_for_each_failure() {
 	rm -f "$TSEM_STATE_DIR/intent"
 	_o=$(tsem intent-check); _rc=$?
 	assert_eq missing-rc 1 "$_rc"; assert_contains missing 'reason=missing' "$_o"
-	printf 'v=1\nmode=german\n' >"$TSEM_STATE_DIR/intent"
+	printf 'v=1\nmode=exit\n' >"$TSEM_STATE_DIR/intent"
 	_o=$(tsem intent-check); _rc=$?
 	assert_eq nocrc-rc 2 "$_rc"; assert_contains nocrc 'reason=no-crc' "$_o"
-	_mkintent german auto 1 1 x bad
+	_mkintent exit auto 1 1 x bad
 	_o=$(tsem intent-check); assert_contains crc 'reason=crc-mismatch' "$_o"
 	_mkintent weird auto 1 1 x
 	_o=$(tsem intent-check); assert_contains mode 'reason=mode' "$_o"
-	_mkintent german maybe 1 1 x
+	_mkintent exit maybe 1 1 x
 	_o=$(tsem intent-check); assert_contains fo 'reason=failover' "$_o"
-	_mkintent german auto one 1 x
+	_mkintent exit auto one 1 x
 	_o=$(tsem intent-check); assert_contains seq 'reason=seq-ts' "$_o"
-	_mkintent german auto 1 1 'BAD SRC'
+	_mkintent exit auto 1 1 'BAD SRC'
 	_o=$(tsem intent-check); assert_contains src 'reason=source' "$_o"
-	_mkintent german auto 1 1 test
+	_mkintent exit auto 1 1 test
 	_o=$(tsem intent-check); _rc=$?
 	assert_eq ok-rc 0 "$_rc"; assert_contains ok 'reason=ok' "$_o"
 }
 
 test_intent_check_is_read_only() {
 	t_setup
-	_mkintent german auto 3 5 test bad
+	_mkintent exit auto 3 5 test bad
 	_s=$(isum); _n=$(ls "$TSEM_MOCK_DIR" | wc -l)
 	tsem intent-check >/dev/null 2>&1
 	assert_eq intent-unchanged "$_s" "$(isum)"
@@ -228,7 +228,7 @@ test_boot_guard_retries_then_succeeds() {
 }
 
 test_status_reports_boot_failed_as_leak_risk() {
-	t_setup; _mkintent german auto 1 1 test
+	t_setup; _mkintent exit auto 1 1 test
 	tsem boot >/dev/null 2>&1
 	assert_eq clean no "$(st boot_failed)"
 	: >"$TSEM_RUN_DIR/boot_failed"
