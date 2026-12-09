@@ -14,6 +14,19 @@
 #   fail_guard      be_guard_set fails (and changes nothing)
 #   drift_guard     be_guard_get reports inconsistent
 #   node_bad/<ip>   exit node <ip> fails the identity check; scan_fail: tailscale status unavailable
+#   ts_hung         tailscaled runs but does not answer (watchdog); ts_hung_stays: a restart does not help
+#   ts_stopped      no tailscaled process at all
+
+be_ts_alive() {
+	[ ! -e "$TSEM_MOCK_DIR/ts_stopped" ] || return 2
+	[ ! -e "$TSEM_MOCK_DIR/ts_hung" ] || return 1
+	return 0
+}
+be_ts_restart() {
+	_mock_ev ts-restart
+	[ -e "$TSEM_MOCK_DIR/ts_hung_stays" ] || rm -f "$TSEM_MOCK_DIR/ts_hung"
+	return 0
+}
 
 _mock_ev() {
 	_mn=$(cat "$TSEM_MOCK_DIR/seq" 2>/dev/null || echo 0)

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0
+
+Added
+- **Watchdog for a hung `tailscaled`.** On routers with little memory `tailscaled` can stop answering for many minutes while its process stays alive (observed on a GL-MT3000: 26 minutes, ended only by the kernel's out-of-memory killer). The kill switch correctly blocks everything in that time. Now, in EXIT and SPLIT, a `tailscaled` that runs but does not answer for `TSEM_TS_WATCHDOG` seconds (default 90, minimum 30, 0 = off) is restarted. It never reacts to a missing Internet connection or a failing exit node, never starts a `tailscaled` that is not running, does not touch the guard, and restarts at most 3 times per hour.
+- **Incidents:** `/etc/tsem/incidents` records when an exit node stops being active, when `tailscaled` does not answer and every watchdog restart, with the available memory and the memory of `tailscaled`. `tsem diag` shows the last 20, `tsem report` counts the restarts.
+
+Changed
+- While `tailscaled` does not answer, a probe round asks it once instead of three times, so the controller reacts sooner.
+
+Not covered
+- The watchdog does not prevent memory shortage; it shortens the outage. The restart path is tested with a simulated daemon only, not yet with a really hung `tailscaled` on a router.
+
 ## 1.4.0
 
 Changed (breaking for scripts and dashboards that read the mode)

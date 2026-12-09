@@ -612,6 +612,24 @@ be_guard_remove() {
 
 _tsc() { _tmo 15 "${TSEM_TAILSCALE:-tailscale}" "$@"; }
 
+# Watchdog primitives. be_ts_alive: 0 = tailscaled answers, 1 = the process runs but does not answer (hung), 2 = no process (stopped on
+# purpose, or crashed and left to procd): the watchdog never starts a tailscaled that is not running.
+be_ts_alive() {
+	_tmo 10 "${TSEM_TAILSCALE:-tailscale}" status --json >/dev/null 2>&1 && return 0
+	pidof tailscaled >/dev/null 2>&1 || return 2
+	return 1
+}
+# a hung process ignores SIGTERM often enough: restart through the init script, then kill the old process if it is still there
+be_ts_restart() {
+	_tr_old=$(pidof tailscaled 2>/dev/null)
+	_tmo 60 "${TSEM_TS_INIT:-/etc/init.d/tailscale}" restart >/dev/null 2>&1 9>&-
+	_tr_rc=$?
+	for _tr_p in $_tr_old; do
+		case " $(pidof tailscaled 2>/dev/null) " in *" $_tr_p "*) kill -9 "$_tr_p" 2>/dev/null; _tr_rc=0 ;; esac
+	done
+	return "$_tr_rc"
+}
+
 be_exit_set() {
 	case $1 in
 	none) _tsc set --exit-node= ;;

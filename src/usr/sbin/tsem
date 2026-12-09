@@ -187,6 +187,59 @@ _probe_round() { # needs _pr_cur (a rank or none); sets SIG_<rank> PR_K_<rank> P
 	fi
 }
 
+# ---- incidents and the tailscaled watchdog (v1.5). On a router with little memory tailscaled can stop answering for many minutes while
+# its process stays alive; the guard then (correctly) blocks all traffic and nothing recovers until the kernel kills the process.
+# The watchdog restarts a tailscaled that RUNS BUT DOES NOT ANSWER for TSEM_TS_WATCHDOG seconds. It never reacts to a missing Internet
+# connection or a failing exit node, never starts a tailscaled that is not running, never touches the guard, and restarts at most
+# 3 times per hour. Incidents ("epoch|what|available memory kB|tailscaled memory kB") keep the evidence beyond the short system log.
+_inc_file() { echo "$TSEM_STATE_DIR/incidents"; }
+_incident() { # what
+	_in_t=$(now)
+	is_epoch "$_in_t" && [ "$_in_t" -ge 1700000000 ] || return 0
+	_in_a=$(awk '$1 == "MemAvailable:" { print $2; exit }' "${TSEM_PROC:-/proc}/meminfo" 2>/dev/null)
+	_in_r=''
+	for _in_p in $(pidof tailscaled 2>/dev/null); do
+		_in_r=$(awk '$1 == "VmRSS:" { print $2; exit }' "${TSEM_PROC:-/proc}/$_in_p/status" 2>/dev/null)
+		break
+	done
+	mkdir -p "$TSEM_STATE_DIR" 2>/dev/null
+	printf '%s|%s|%s|%s\n' "$_in_t" "$1" "${_in_a:--}" "${_in_r:--}" >>"$(_inc_file)" 2>/dev/null
+	[ "$(wc -l <"$(_inc_file)" 2>/dev/null || echo 0)" -le 300 ] || { tail -n 200 "$(_inc_file)" >"$(_inc_file).tmp" && mv -f "$(_inc_file).tmp" "$(_inc_file)"; }
+}
+_ts_watchdog() {
+	[ "$TSEM_TS_WATCHDOG" -gt 0 ] || return 0
+	be_ts_alive
+	_wd_rc=$?
+	if [ "$_wd_rc" -ne 1 ]; then rm -f "$TSEM_RUN_DIR/ts_hung" "$TSEM_RUN_DIR/ts_limit"; return 0; fi
+	# the probe round must not spend three long timeouts on a daemon that is known to be silent
+	TSEM_SCAN_TRIES=1
+	_wd_n=$(now)
+	mkdir -p "$TSEM_RUN_DIR" 2>/dev/null
+	_wd_s=''; read -r _wd_s <"$TSEM_RUN_DIR/ts_hung" 2>/dev/null || _wd_s=''
+	if ! is_epoch "$_wd_s" || [ "$_wd_s" -gt "$_wd_n" ]; then
+		printf '%s\n' "$_wd_n" >"$TSEM_RUN_DIR/ts_hung"
+		log "tailscaled does not answer; restart after ${TSEM_TS_WATCHDOG}s"
+		_incident tailscale-no-answer
+		return 0
+	fi
+	[ $((_wd_n - _wd_s)) -ge "$TSEM_TS_WATCHDOG" ] || return 0
+	_wd_c=0 _wd_keep=''
+	for _wd_e in $(cat "$TSEM_RUN_DIR/ts_restarts" 2>/dev/null); do
+		is_epoch "$_wd_e" && [ "$_wd_e" -le "$_wd_n" ] && [ $((_wd_n - _wd_e)) -lt 3600 ] || continue
+		_wd_c=$((_wd_c + 1)) _wd_keep="$_wd_keep $_wd_e"
+	done
+	if [ "$_wd_c" -ge 3 ]; then
+		[ -e "$TSEM_RUN_DIR/ts_limit" ] || { log "tailscaled still does not answer after 3 restarts within an hour: no further restart for now"; _incident restart-limit; : >"$TSEM_RUN_DIR/ts_limit"; }
+		return 0
+	fi
+	rm -f "$TSEM_RUN_DIR/ts_limit"
+	printf '%s\n' "$_wd_keep $_wd_n" >"$TSEM_RUN_DIR/ts_restarts"
+	_incident tailscale-restarted
+	log "tailscaled did not answer for $((_wd_n - _wd_s))s: restarting it (the guard stays as it is)"
+	be_ts_restart || log "tailscaled restart failed"
+	rm -f "$TSEM_RUN_DIR/ts_hung"
+}
+
 # v1.1: optional message (ntfy/webhook), called AFTER the change is applied so that the text knows the active exit node. Detached: the
 # controller never waits for it. Without a config file nothing is started.
 # ---- history and the weekly report (v1.2). The history is a short file of state changes ("epoch|STATE"), a few lines per week, written only when
@@ -358,6 +411,7 @@ cmd_tick() {
 		return "$_rc"
 	fi
 
+	_ts_watchdog # outside the lock
 	_probe_round # outside the lock
 
 	lock_acquire
@@ -396,6 +450,7 @@ cmd_tick() {
 	fo_save
 	lock_release
 	_hist_note "$_old" "$_new"
+	case $_old in *_ACTIVE) [ "$_old" = "$_new" ] || _incident "state-$_new" ;; esac
 	_notify_change "$_old" "$_new"
 	[ "$FO_FORCE_REFUSED" = 0 ] || return 4
 	return "$_rc"
@@ -821,6 +876,8 @@ cmd_diag() {
 		uci -q get dhcp.@dnsmasq[0].server 2>/dev/null
 		uci -q get dhcp.@dnsmasq[0].noresolv 2>/dev/null
 		uci -q get dhcp.@dnsmasq[0].resolvfile 2>/dev/null
+		echo "-- incidents (epoch|what|available memory kB|tailscaled memory kB)"
+		tail -n 20 "$(_inc_file)" 2>/dev/null
 		echo "-- tailscale (prefs summary, no keys)"
 		_tsc status --json 2>/dev/null | grep -E '"(BackendState|ExitNodeStatus|Online)"' | head -n 5
 		_tsc debug prefs 2>/dev/null | grep -E '"(ExitNodeID|ExitNodeIP|AdvertiseRoutes|CorpDNS|RouteAll)"' | head -n 8
@@ -1639,6 +1696,8 @@ cmd_report() {
 	[ "$_rp_ot" -eq 0 ] || printf '%-18s %-12s\n' "other (connecting)" "$(_rp_fmt "$_rp_ot")"
 	printf '%-18s %s\n' "router was off" "$(_rp_fmt "$_rp_off")"
 	echo "failovers: $_rp_fo   restarts: $_rp_rs"
+	_rp_wd=$(awk -F'|' -v start="$_rp_start" '$2 == "tailscale-restarted" && $1 >= start { n++ } END { print n + 0 }' "$(_inc_file)" 2>/dev/null)
+	echo "tailscaled restarts by the watchdog: ${_rp_wd:-0}"
 }
 
 # ---------------------------------------------------------------- leak test (v1.2)
