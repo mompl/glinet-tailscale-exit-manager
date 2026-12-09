@@ -17,6 +17,8 @@
 #   ts_hung         tailscaled runs but does not answer (watchdog); ts_hung_stays: a restart does not help
 #   ts_stopped      no tailscaled process at all
 
+be_ts_rss() { cat "$TSEM_MOCK_DIR/ts_rss" 2>/dev/null; }
+be_ts_bytes() { cat "$TSEM_MOCK_DIR/ts_bytes" 2>/dev/null; }
 be_ts_alive() {
 	[ ! -e "$TSEM_MOCK_DIR/ts_stopped" ] || return 2
 	[ ! -e "$TSEM_MOCK_DIR/ts_hung" ] || return 1

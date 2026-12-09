@@ -3,6 +3,7 @@
 
 _restarts() { _c=$(grep -c ' ts-restart$' "$TSEM_MOCK_DIR/events" 2>/dev/null); echo "${_c:-0}"; }
 _inc() { cat "$TSEM_STATE_DIR/incidents" 2>/dev/null; }
+assert_not_contains() { case $3 in *"$2"*) fail "$1: '$3' contains '$2'" ;; esac; }
 _later() { export TSEM_NOW=$((TSEM_NOW + $1)); }
 
 test_wd_restarts_a_hung_tailscaled_only_after_the_waiting_time() {
@@ -11,10 +12,10 @@ test_wd_restarts_a_hung_tailscaled_only_after_the_waiting_time() {
 	mflag ts_hung
 	tk 1
 	assert_eq "not on the first silent answer" 0 "$(_restarts)"
-	_later 60; tk 1
-	assert_eq "not before 90 s" 0 "$(_restarts)"
 	_later 30; tk 1
-	assert_eq "after 90 s" 1 "$(_restarts)"
+	assert_eq "not before 45 s" 0 "$(_restarts)"
+	_later 15; tk 1
+	assert_eq "after 45 s" 1 "$(_restarts)"
 	assert_never_open_after "$_s"
 	assert_contains evidence "|tailscale-no-answer|" "$(_inc)"
 	assert_contains restart "|tailscale-restarted|" "$(_inc)"
@@ -23,7 +24,7 @@ test_wd_restarts_a_hung_tailscaled_only_after_the_waiting_time() {
 test_wd_a_short_hang_that_recovers_starts_the_waiting_time_again() {
 	go_exit
 	mflag ts_hung; tk 1
-	munflag ts_hung; _later 80; tk 1
+	munflag ts_hung; _later 40; tk 1
 	mflag ts_hung; _later 20; tk 1
 	assert_eq "the old start time was dropped" 0 "$(_restarts)"
 }
@@ -80,4 +81,80 @@ test_wd_leaving_an_active_state_is_recorded_and_the_report_counts_restarts() {
 	mup "$P1"
 	mflag ts_hung; tk 1; _later 100; tk 1
 	assert_contains report "tailscaled restarts by the watchdog: 1" "$(tsem report)"
+}
+
+test_wd_a_hang_keeps_the_exit_node_and_the_guard_and_reports_degraded() {
+	go_exit
+	_s=$(ev_seq)
+	mflag ts_hung; mflag down_all # nothing answers through a hung daemon
+	tk 3; _later 50; tk 1
+	assert_eq "restarted after the default 45 s" 1 "$(_restarts)"
+	assert_contains "reported honestly" "state=DEGRADED" "$(tsem status)"
+	assert_contains "guard stays" "guard=exit" "$(tsem status)"
+	assert_not_contains "no node was given up" "|state-BLOCKED|" "$(_inc)"
+	# the daemon is back but not connected yet: failures within the grace time do not count
+	tk 5
+	assert_contains "still the same node" "state=DEGRADED" "$(tsem status)"
+	munflag down_all; _later 10; tk 1
+	assert_contains "back without a new selection" "state=PRIMARY_ACTIVE" "$(tsem status)"
+	assert_never_open_after "$_s"
+}
+
+test_wd_after_the_grace_time_a_dead_node_counts_again() {
+	go_exit
+	mflag ts_hung; tk 1; _later 50; tk 1
+	mdown "$P1"; _later 31; tk 4
+	assert_not_contains "left the dead node" "state=PRIMARY_ACTIVE" "$(tsem status)"
+	assert_not_contains "not stuck" "state=DEGRADED" "$(tsem status)"
+}
+
+test_wd_sends_one_message_when_the_exit_node_works_again() {
+	_notify_stub
+	go_exit
+	echo 204800 >"$TSEM_MOCK_DIR/ts_rss"
+	mflag ts_hung; tk 1; _later 50; tk 1
+	sleep 1
+	assert_not_contains "not before the recovery" "alert " "$(cat "$TSEM_MOCK_DIR/notified" 2>/dev/null)"
+	_later 10; tk 3
+	sleep 1
+	assert_eq "once" 1 "$(grep -c '^alert ' "$TSEM_MOCK_DIR/notified")"
+	assert_contains duration "works again after about " "$(cat "$TSEM_MOCK_DIR/notified")"
+	assert_contains memory "tailscaled 200 MB" "$(cat "$TSEM_MOCK_DIR/notified")"
+}
+
+_notify_stub() {
+	export TSEM_NOTIFY_CONF="$TSEM_MOCK_DIR/notify.conf" TSEM_NOTIFY_BIN="$TSEM_MOCK_DIR/notify.sh"
+	: >"$TSEM_NOTIFY_CONF"
+	printf '#!/bin/sh\necho "$*" >>"%s/notified"\n' "$TSEM_MOCK_DIR" >"$TSEM_NOTIFY_BIN"
+	chmod +x "$TSEM_NOTIFY_BIN"
+}
+
+# 2027-01-15 04:00 UTC, the default quiet hour
+_quiet_hour() { export TZ=UTC0 TSEM_NOW=1799985600; echo 1000 >"$TSEM_MOCK_DIR/ts_bytes"; echo 204800 >"$TSEM_MOCK_DIR/ts_rss"; }
+
+test_mem_restarts_a_large_tailscaled_in_the_quiet_hour_once_a_day() {
+	go_exit
+	_s=$(ev_seq)
+	_quiet_hour
+	tk 1
+	assert_eq "first look only measures" 0 "$(_restarts)"
+	_later 20; tk 1
+	assert_eq "idle and large" 1 "$(_restarts)"
+	assert_contains incident "|tailscale-memory-restart|" "$(_inc)"
+	_later 40; tk 1; _later 20; tk 1; _later 20; tk 1
+	assert_eq "only once" 1 "$(_restarts)"
+	assert_never_open_after "$_s"
+}
+
+test_mem_never_while_traffic_flows_when_small_at_other_hours_or_off() {
+	go_exit
+	_quiet_hour
+	tk 1; _later 20; echo 9000000 >"$TSEM_MOCK_DIR/ts_bytes"; tk 1
+	assert_eq "busy" 0 "$(_restarts)"
+	echo 102400 >"$TSEM_MOCK_DIR/ts_rss"; _later 20; tk 1; _later 20; tk 1
+	assert_eq "small" 0 "$(_restarts)"
+	echo 204800 >"$TSEM_MOCK_DIR/ts_rss"; export TSEM_TS_RSS_MAX=0; _later 20; tk 1; _later 20; tk 1
+	assert_eq "off" 0 "$(_restarts)"
+	unset TSEM_TS_RSS_MAX; _later 7200; tk 1; _later 20; tk 1
+	assert_eq "06:00" 0 "$(_restarts)"
 }

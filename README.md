@@ -119,7 +119,7 @@ tsem backup | restore # save / restore the settings (no secrets)
 tsem-notify test      # send a test message (ntfy or webhook, see docs/rc/notifications.md)
 ```
 
-**Watchdog.** If `tailscaled` is running but stops answering (seen when a small router runs out of memory), it is restarted after 90 seconds; the kill switch stays closed meanwhile. Set `TSEM_TS_WATCHDOG` in `/etc/tsem/tsem.conf` (0 = off). `tsem diag` lists the incidents with the memory values.
+**Watchdog.** If `tailscaled` is running but stops answering (seen when a small router runs out of memory), it is restarted after 45 seconds; the kill switch stays closed meanwhile and the selected exit node is kept. A `tailscaled` that has grown above 180 MB is restarted at night while the tunnel is idle. Settings in `/etc/tsem/tsem.conf`: `TSEM_TS_WATCHDOG`, `TSEM_TS_RSS_MAX`, `TSEM_TS_RSS_HOUR` (0 turns the first two off). Notification event `watchdog` reports each hang. `tsem diag` lists the incidents with the memory values.
 
 ## Remove
 

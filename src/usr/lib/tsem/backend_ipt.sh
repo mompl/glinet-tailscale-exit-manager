@@ -612,6 +612,15 @@ be_guard_remove() {
 
 _tsc() { _tmo 15 "${TSEM_TAILSCALE:-tailscale}" "$@"; }
 
+be_ts_rss() { # resident memory of tailscaled in kB (the largest of its processes: helpers share the name)
+	for _rs_p in $(pidof tailscaled 2>/dev/null); do
+		awk '$1 == "VmRSS:" { print $2; exit }' "${TSEM_PROC:-/proc}/$_rs_p/status" 2>/dev/null
+	done | sort -n | tail -n 1
+}
+be_ts_bytes() { # bytes received plus sent through the tunnel since it came up
+	_by_d=${TSEM_SYS_NET:-/sys/class/net}/${TSEM_TS_IFACE:-tailscale0}/statistics
+	cat "$_by_d/rx_bytes" "$_by_d/tx_bytes" 2>/dev/null | awk '{ s += $1; n++ } END { if (n == 2) printf "%.0f", s }'
+}
 # Watchdog primitives. be_ts_alive: 0 = tailscaled answers, 1 = the process runs but does not answer (hung), 2 = no process (stopped on
 # purpose, or crashed and left to procd): the watchdog never starts a tailscaled that is not running.
 be_ts_alive() {

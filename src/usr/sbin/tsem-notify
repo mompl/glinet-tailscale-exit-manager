@@ -2,6 +2,7 @@
 # tsem-notify - sends a short message when tsem changes state (ntfy or a generic webhook), without Home Assistant.
 #
 #   tsem-notify tick OLD NEW    called by the controller after a tick: queues an event if the state changed, then sends the queue
+#   tsem-notify alert TEXT      sends a watchdog message (event "watchdog")
 #   tsem-notify test            sends a test message now (prints what happened)
 #   tsem-notify queue           shows what is waiting to be sent
 #   tsem-notify report TEXT     sends a one-line report (used by 'tsem report --notify'; it does not depend on NOTIFY_EVENTS)
@@ -24,7 +25,7 @@ LOCK=$RUN/notify.lock
 
 lg() { printf 'tsem-notify: %s\n' "$*" >&2; command -v logger >/dev/null 2>&1 && [ "${TSEM_SYSLOG:-1}" = 1 ] && logger -t tsem-notify -- "$*"; return 0; }
 
-N_TYPE=ntfy N_URL='' N_URL2='' N_NAME='' N_EVENTS='failover blocked recovered' N_TOKENFILE='' N_TOKENFILE2='' N_PRIO_BLOCKED=urgent
+N_TYPE=ntfy N_URL='' N_URL2='' N_NAME='' N_EVENTS='failover blocked recovered watchdog' N_TOKENFILE='' N_TOKENFILE2='' N_PRIO_BLOCKED=urgent
 load_conf() {
 	[ -r "$NOTIFY_CONF" ] || return 1
 	while IFS= read -r l || [ -n "$l" ]; do
@@ -77,8 +78,8 @@ text_of() { # event
 	esac
 }
 
-prio_of() { case $1 in blocked | error) echo urgent ;; failover) echo high ;; *) echo default ;; esac; }
-tag_of() { case $1 in report) echo bar_chart ;; blocked) echo rotating_light ;; failover) echo warning ;; recovered | exit) echo white_check_mark ;; direct) echo unlock ;; error) echo x ;; *) echo information_source ;; esac; }
+prio_of() { case $1 in blocked | error) echo urgent ;; failover | watchdog) echo high ;; *) echo default ;; esac; }
+tag_of() { case $1 in report) echo bar_chart ;; blocked) echo rotating_light ;; failover) echo warning ;; watchdog) echo wrench ;; recovered | exit) echo white_check_mark ;; direct) echo unlock ;; error) echo x ;; *) echo information_source ;; esac; }
 
 send_one() { # epoch event text -> 0 sent
 	_ts=$1 _ev=$2 _tx=$3
@@ -165,6 +166,14 @@ test)
 queue)
 	[ -s "$Q" ] && cat "$Q" || echo "(empty)"
 	;;
+alert)
+	# a message from the watchdog (event "watchdog" in NOTIFY_EVENTS)
+	[ -n "${2:-}" ] || exit 2
+	load_conf || exit 0
+	_atx=$(printf '%s' "$2" | tr -d '|\\\\"' | tr -cd ' -~' | cut -c1-300)
+	run_alert() { case " $N_EVENTS " in *" watchdog "*) printf '%s|watchdog|%s: %s\n' "$(date +%s)" "$N_NAME" "$_atx" >>"$Q" ;; esac; flush; }
+	with_lock run_alert
+	;;
 report)
 	[ -n "${2:-}" ] || exit 2
 	load_conf || exit 0
@@ -250,7 +259,7 @@ setup)
 	fi
 	_ok_file "$_tkf" && _ok_file "$_ftkf" || { echo "tsem-notify setup: token files must be absolute paths" >&2; exit 2; }
 	case $_nm in '' | *[!A-Za-z0-9._-]*) [ -z "$_nm" ] || { echo "tsem-notify setup: --name has unusual characters" >&2; exit 2; } ;; esac
-	case $_evs in *[!a-z\ ]*) echo "tsem-notify setup: --events must be words like: failover blocked recovered exit direct error" >&2; exit 2 ;; esac
+	case $_evs in *[!a-z\ ]*) echo "tsem-notify setup: --events must be words like: failover blocked recovered watchdog exit direct error" >&2; exit 2 ;; esac
 	_new=$NOTIFY_CONF.new
 	(
 		umask 077
@@ -273,7 +282,7 @@ setup)
 	fi
 	;;
 *)
-	echo "usage: tsem-notify tick OLD NEW | test | queue | show | setup ... | token [FILE]" >&2
+	echo "usage: tsem-notify tick OLD NEW | alert TEXT | test | queue | show | setup ... | token [FILE]" >&2
 	exit 2
 	;;
 esac

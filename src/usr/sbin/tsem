@@ -197,16 +197,32 @@ _incident() { # what
 	_in_t=$(now)
 	is_epoch "$_in_t" && [ "$_in_t" -ge 1700000000 ] || return 0
 	_in_a=$(awk '$1 == "MemAvailable:" { print $2; exit }' "${TSEM_PROC:-/proc}/meminfo" 2>/dev/null)
-	_in_r=''
-	for _in_p in $(pidof tailscaled 2>/dev/null); do
-		_in_r=$(awk '$1 == "VmRSS:" { print $2; exit }' "${TSEM_PROC:-/proc}/$_in_p/status" 2>/dev/null)
-		break
-	done
+	_in_r=$(be_ts_rss)
 	mkdir -p "$TSEM_STATE_DIR" 2>/dev/null
 	printf '%s|%s|%s|%s\n' "$_in_t" "$1" "${_in_a:--}" "${_in_r:--}" >>"$(_inc_file)" 2>/dev/null
 	[ "$(wc -l <"$(_inc_file)" 2>/dev/null || echo 0)" -le 300 ] || { tail -n 200 "$(_inc_file)" >"$(_inc_file).tmp" && mv -f "$(_inc_file).tmp" "$(_inc_file)"; }
 }
+_notify_alert() { # text: sent like every other message (queued while nothing is reachable); the controller never waits
+	if [ -r "${TSEM_NOTIFY_CONF:-/etc/tsem/notify.conf}" ] && [ -x "${TSEM_NOTIFY_BIN:-/usr/sbin/tsem-notify}" ]; then
+		( "${TSEM_NOTIFY_BIN:-/usr/sbin/tsem-notify}" alert "$1" >/dev/null 2>&1 9>&- & )
+	fi
+	return 0
+}
+# for this many seconds after a restart, failed checks do not count against an exit node (successful ones do)
+TS_GRACE=30
+_ts_restart_now() { # the restart itself; the guard is not touched
+	mkdir -p "$TSEM_RUN_DIR" 2>/dev/null
+	be_ts_restart || log "tailscaled restart failed"
+	printf '%s\n' "$(($(now) + TS_GRACE))" >"$TSEM_RUN_DIR/ts_grace"
+}
+_ts_in_grace() {
+	_tg_u=''; read -r _tg_u <"$TSEM_RUN_DIR/ts_grace" 2>/dev/null || return 1
+	_tg_n=$(now)
+	is_epoch "$_tg_u" && [ "$_tg_n" -lt "$_tg_u" ] && [ $((_tg_u - _tg_n)) -le "$TS_GRACE" ]
+}
+# WD_HOLD=1: tailscaled is silent or was just restarted, so this tick must not judge the exit nodes
 _ts_watchdog() {
+	WD_HOLD=0
 	[ "$TSEM_TS_WATCHDOG" -gt 0 ] || return 0
 	be_ts_alive
 	_wd_rc=$?
@@ -220,24 +236,86 @@ _ts_watchdog() {
 		printf '%s\n' "$_wd_n" >"$TSEM_RUN_DIR/ts_hung"
 		log "tailscaled does not answer; restart after ${TSEM_TS_WATCHDOG}s"
 		_incident tailscale-no-answer
+		[ -e "$TSEM_RUN_DIR/ts_limit" ] || WD_HOLD=1
 		return 0
 	fi
-	[ $((_wd_n - _wd_s)) -ge "$TSEM_TS_WATCHDOG" ] || return 0
+	if [ $((_wd_n - _wd_s)) -lt "$TSEM_TS_WATCHDOG" ]; then WD_HOLD=1; return 0; fi
 	_wd_c=0 _wd_keep=''
 	for _wd_e in $(cat "$TSEM_RUN_DIR/ts_restarts" 2>/dev/null); do
 		is_epoch "$_wd_e" && [ "$_wd_e" -le "$_wd_n" ] && [ $((_wd_n - _wd_e)) -lt 3600 ] || continue
 		_wd_c=$((_wd_c + 1)) _wd_keep="$_wd_keep $_wd_e"
 	done
 	if [ "$_wd_c" -ge 3 ]; then
-		[ -e "$TSEM_RUN_DIR/ts_limit" ] || { log "tailscaled still does not answer after 3 restarts within an hour: no further restart for now"; _incident restart-limit; : >"$TSEM_RUN_DIR/ts_limit"; }
+		[ -e "$TSEM_RUN_DIR/ts_limit" ] || { log "tailscaled still does not answer after 3 restarts within an hour: no further restart for now"; _incident restart-limit; : >"$TSEM_RUN_DIR/ts_limit"; _notify_alert "tailscaled still does not answer after 3 restarts within an hour. The kill switch stays closed; please check the router."; }
 		return 0
 	fi
 	rm -f "$TSEM_RUN_DIR/ts_limit"
 	printf '%s\n' "$_wd_keep $_wd_n" >"$TSEM_RUN_DIR/ts_restarts"
 	_incident tailscale-restarted
 	log "tailscaled did not answer for $((_wd_n - _wd_s))s: restarting it (the guard stays as it is)"
-	be_ts_restart || log "tailscaled restart failed"
+	# remembered for the message that is sent once the exit node works again (the first hang wins)
+	[ -e "$TSEM_RUN_DIR/ts_report" ] || printf '%s|%s|%s\n' "$_wd_s" "$(awk '$1 == "MemAvailable:" { print int($2 / 1024); exit }' "${TSEM_PROC:-/proc}/meminfo" 2>/dev/null)" "$(be_ts_rss | awk '{ print int($1 / 1024) }')" >"$TSEM_RUN_DIR/ts_report"
+	_ts_restart_now
 	rm -f "$TSEM_RUN_DIR/ts_hung"
+	WD_HOLD=1
+}
+_ts_recovered() { # new state
+	case $1 in *_ACTIVE) ;; *) return 0 ;; esac
+	[ -e "$TSEM_RUN_DIR/ts_report" ] || return 0
+	IFS='|' read -r _tv_s _tv_a _tv_r <"$TSEM_RUN_DIR/ts_report" 2>/dev/null || _tv_s=''
+	rm -f "$TSEM_RUN_DIR/ts_report"
+	is_epoch "$_tv_s" || return 0
+	_notify_alert "tailscaled hung and was restarted by the watchdog. The exit node works again after about $(($(now) - _tv_s))s (before the restart: ${_tv_a:-?} MB memory available, tailscaled ${_tv_r:-?} MB)."
+}
+# a tailscaled that has grown large is restarted in one quiet hour of the day, only while the tunnel is (nearly) idle, at most once a day
+_ts_memguard() {
+	[ "$TSEM_TS_RSS_MAX" -gt 0 ] || return 0
+	_mg_n=$(now)
+	is_epoch "$_mg_n" && [ "$_mg_n" -ge 1700000000 ] || return 0
+	_mg_h=$(date -d "@$_mg_n" +%H 2>/dev/null) || return 0
+	_mg_h=${_mg_h#0}
+	[ "${_mg_h:-x}" = "$TSEM_TS_RSS_HOUR" ] || { rm -f "$TSEM_RUN_DIR/ts_bytes"; return 0; }
+	_mg_r=$(be_ts_rss)
+	is_uint "$_mg_r" && [ $((_mg_r / 1024)) -gt "$TSEM_TS_RSS_MAX" ] || return 0
+	_mg_l=''; read -r _mg_l <"$TSEM_STATE_DIR/ts_rejuvenated" 2>/dev/null || _mg_l=''
+	if is_epoch "$_mg_l" && [ "$_mg_l" -le "$_mg_n" ] && [ $((_mg_n - _mg_l)) -lt 72000 ]; then return 0; fi
+	_mg_b=$(be_ts_bytes)
+	is_uint "$_mg_b" || return 0
+	_mg_pt='' _mg_pb=''
+	read -r _mg_pt _mg_pb <"$TSEM_RUN_DIR/ts_bytes" 2>/dev/null || _mg_pt=''
+	mkdir -p "$TSEM_RUN_DIR" "$TSEM_STATE_DIR" 2>/dev/null
+	printf '%s %s\n' "$_mg_n" "$_mg_b" >"$TSEM_RUN_DIR/ts_bytes"
+	is_epoch "$_mg_pt" && is_uint "$_mg_pb" || return 0
+	# idle = less than 20 kB/s since the previous look (awk: counters may exceed 32 bit)
+	awk -v b="$_mg_b" -v p="$_mg_pb" -v t="$((_mg_n - _mg_pt))" 'BEGIN { exit !(t >= 5 && t <= 600 && b >= p && b - p < t * 20000) }' || return 0
+	printf '%s\n' "$_mg_n" >"$TSEM_STATE_DIR/ts_rejuvenated"
+	log "tailscaled uses $((_mg_r / 1024)) MB (limit ${TSEM_TS_RSS_MAX} MB) and the tunnel is idle: restarting it (the guard stays as it is)"
+	_incident tailscale-memory-restart
+	_ts_restart_now
+	WD_HOLD=1
+}
+# the tick while WD_HOLD=1: keep the selected node and the guard, report DEGRADED instead of healthy, try nothing that needs tailscaled
+_tick_hold() { # intent seq
+	lock_acquire
+	intent_read
+	if [ $? -ne 0 ] || [ "$I_SEQ" != "$1" ]; then lock_release; return 0; fi
+	fo_load
+	_th_old=$(fo_state_name exit)
+	if [ "$FO_CUR" != none ] && [ "$FO_VER" = 1 ] && [ "$(_fo_v FO_FAIL "$FO_CUR")" -eq 0 ]; then _fo_set FO_FAIL "$FO_CUR" 1; fi
+	FO_CHK=$(now)
+	_th_new=$(fo_state_name exit)
+	[ "$_th_old" = "$_th_new" ] || log "state $_th_old -> $_th_new"
+	_th_rc=0
+	if ! be_guard_set "$(fo_guard_for "$_th_new")"; then
+		_th_rc=1
+		be_guard_set blocked || log "CRITICAL: cannot even enforce the blocked guard"
+	fi
+	fo_save
+	lock_release
+	_hist_note "$_th_old" "$_th_new"
+	case $_th_old in *_ACTIVE) [ "$_th_old" = "$_th_new" ] || _incident "state-$_th_new" ;; esac
+	_notify_change "$_th_old" "$_th_new"
+	return "$_th_rc"
 }
 
 # v1.1: optional message (ntfy/webhook), called AFTER the change is applied so that the text knows the active exit node. Detached: the
@@ -412,7 +490,16 @@ cmd_tick() {
 	fi
 
 	_ts_watchdog # outside the lock
+	[ "$WD_HOLD" = 1 ] || _ts_memguard
+	if [ "$WD_HOLD" = 1 ]; then _tick_hold "$_seq0"; return $?; fi
 	_probe_round # outside the lock
+	if _ts_in_grace; then
+		_pn=1
+		while [ "$_pn" -le "$TSEM_MAX_NODES" ]; do
+			eval "[ \"\${SIG_$_pn:-0}\" != 0 ] || SIG_$_pn=2" # 2 = no signal: the failure counters stay as they are
+			_pn=$((_pn + 1))
+		done
+	fi
 
 	lock_acquire
 	intent_read
@@ -452,6 +539,7 @@ cmd_tick() {
 	_hist_note "$_old" "$_new"
 	case $_old in *_ACTIVE) [ "$_old" = "$_new" ] || _incident "state-$_new" ;; esac
 	_notify_change "$_old" "$_new"
+	_ts_recovered "$_new"
 	[ "$FO_FORCE_REFUSED" = 0 ] || return 4
 	return "$_rc"
 }
@@ -1698,6 +1786,8 @@ cmd_report() {
 	echo "failovers: $_rp_fo   restarts: $_rp_rs"
 	_rp_wd=$(awk -F'|' -v start="$_rp_start" '$2 == "tailscale-restarted" && $1 >= start { n++ } END { print n + 0 }' "$(_inc_file)" 2>/dev/null)
 	echo "tailscaled restarts by the watchdog: ${_rp_wd:-0}"
+	_rp_mm=$(awk -F'|' -v start="$_rp_start" '$2 == "tailscale-memory-restart" && $1 >= start { n++ } END { print n + 0 }' "$(_inc_file)" 2>/dev/null)
+	[ "${_rp_mm:-0}" -eq 0 ] || echo "tailscaled restarts for memory: $_rp_mm"
 }
 
 # ---------------------------------------------------------------- leak test (v1.2)

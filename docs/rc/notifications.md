@@ -46,7 +46,7 @@ printf '%s\n' 'tk_...' | tsem-notify token /etc/tsem/notify.token        # mode 
 ```sh
 tsem-notify setup --server https://ntfy.example.com --topic <topic> --token-file /etc/tsem/notify.token \
                   --fallback-server http://192.0.2.10:8098 --fallback-token-file /etc/tsem/notify.token2 \
-                  --name my-router --events "failover blocked recovered exit direct error"
+                  --name my-router --events "failover blocked recovered watchdog exit direct error"
 tsem-notify setup --public --name my-router      # ntfy.sh, random topic, prints a warning
 tsem-notify show                                  # what is set: server names only, never the topic or a token
 tsem-notify test                                  # sends a test message

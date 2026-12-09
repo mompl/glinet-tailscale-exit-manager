@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0
+
+Changed
+- **Faster recovery from a hung `tailscaled`.** While it does not answer, or was just restarted, the exit nodes are no longer judged: the selected node and the guard stay as they are and the state reads DEGRADED. Before, the nodes were counted as failed, put into backoff and had to be selected and proven again after the restart. For 30 seconds after a restart a failed check does not count.
+- The watchdog now waits 45 instead of 90 seconds (`TSEM_TS_WATCHDOG`; a value set in `tsem.conf` is kept).
+
+Added
+- **Message after a watchdog restart** (new event `watchdog` for `tsem-notify`): sent once the exit node works again, with the duration and the memory values; a second text if three restarts within an hour did not help. Routers with their own `NOTIFY_EVENTS` line have to add `watchdog` to it.
+- **Preventive restart:** a `tailscaled` that uses more than `TSEM_TS_RSS_MAX` MB (default 180, 0 = off) is restarted in the hour `TSEM_TS_RSS_HOUR` (default 4, router local time), only while the tunnel is nearly idle (below 20 kB/s) and at most once a day. EXIT and SPLIT only. This interrupts the tunnel for a few seconds.
+
+Fixed
+- The incident log could record the memory of a helper process instead of that of `tailscaled`.
+
+Tested on a router (1.5.0, GL-MT3000, `tailscaled` frozen with SIGSTOP): detected after 16 s, restarted after 112 s, traffic again after 134 s. The faster path of 1.6.0 and the preventive restart are tested with a simulated daemon.
+
 ## 1.5.0
 
 Added
