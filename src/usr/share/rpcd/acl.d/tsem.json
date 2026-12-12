@@ -16,7 +16,7 @@
 		},
 		"write": {
 			"ubus": {
-				"tsem": ["set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test", "profile_use", "profile_save", "profile_delete", "serve_set", "device_set", "device_name"]
+				"tsem": ["set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test", "profile_use", "profile_save", "profile_delete", "serve_set", "device_set", "device_name", "deny_set"]
 			}
 		}
 	}

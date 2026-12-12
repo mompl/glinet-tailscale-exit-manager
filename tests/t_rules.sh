@@ -215,3 +215,25 @@ test_sources_never_touch_nat_postrouting_or_masquerade() {
 	! grep -rnE $_ex 'POSTROUTING|MASQUERADE|(^|[^A-Za-z])SNAT|option masq|masq_' "$ROOT/src" "$ROOT/install.sh" "$ROOT/uninstall.sh" | grep -v ':[0-9]*:[[:space:]]*#' | grep -q . \
 		|| fail "tsem must not reference POSTROUTING/MASQUERADE/SNAT/masq options outside comments"
 }
+
+# 1.7.0: TSEM_DENY_MACS (devices without Internet)
+_rules_deny() { ( TSEM_DENY_MACS="aa:bb:cc:00:00:01 aa:bb:cc:00:00:02"; . "$TSEM_LIBDIR/common.sh"; . "$TSEM_LIBDIR/conf.sh"; conf_load
+	TSEM_DENY_MACS="aa:bb:cc:00:00:01 aa:bb:cc:00:00:02"
+	. "$TSEM_LIBDIR/backend_ipt.sh"; _g_fw_rules "$1" "$2" ); }
+
+test_deny_rules_come_first_in_every_state_and_keep_the_lan_open() {
+	for s in open exit blocked; do for f in 4 6; do
+		_r=$(_rules_deny $f $s)
+		assert_eq "flush first v$f $s" '-F TSEM_FWD' "$(printf '%s\n' "$_r" | sed -n 3p)"
+		# the deny block is directly behind the flush: LAN return, then the reject, for each device
+		assert_contains "lan v$f $s" '-A TSEM_FWD -i br-lan -m mac --mac-source aa:bb:cc:00:00:01 -o br-lan -j RETURN' "$_r"
+		assert_contains "deny v$f $s" '-A TSEM_FWD -i br-lan -m mac --mac-source aa:bb:cc:00:00:02 -m comment --comment tsem:deny -j REJECT' "$_r"
+		assert_eq "two rejects v$f $s" 2 "$(printf '%s\n' "$_r" | grep -c 'tsem:deny')"
+		assert_contains "state kept v$f $s" "tsem:$s" "$_r"
+		case $(printf '%s\n' "$_r" | sed -n 4p) in *'mac-source aa:bb:cc:00:00:01 -o br-lan'*) ;; *) fail "deny rules must be the first rules (v$f $s)" ;; esac
+	done; done
+}
+
+test_without_a_deny_list_the_chain_is_unchanged() {
+	for f in 4 6; do case $(_rules $f exit) in *tsem:deny*) fail "deny rule without a list" ;; esac; done
+}

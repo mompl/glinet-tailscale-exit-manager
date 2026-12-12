@@ -267,3 +267,43 @@ test_device_names_travel_with_backup_and_restore() {
 	tsem restore "$T/bk.tar.gz" >/dev/null 2>&1 || fail "restore failed"
 	assert_contains back "DEV_AABBCC000001=Fire Stick" "$(cat "$(dirname "$TSEM_CONF")/devices.conf")"
 }
+
+# 1.7.0: devices without Internet
+test_deny_add_normalises_validates_lists_and_is_limited() {
+	assert_eq empty "" "$(tsem deny list)"
+	tsem deny add AA-BB-CC-00-00-01 >/dev/null 2>&1 || fail "add failed"
+	assert_eq normalised "$M1" "$(tsem deny list)"
+	tsem deny add "$M1" >/dev/null 2>&1
+	assert_eq no_duplicate 1 "$(tsem deny list | wc -l | tr -d ' ')"
+	tsem deny add not-a-mac >/dev/null 2>&1 && fail "invalid address accepted"
+	tsem deny add 01:00:5e:00:00:01 >/dev/null 2>&1 && fail "multicast address accepted"
+	assert_contains json "\"devices\":[\"$M1\"]" "$(tsem deny list --json)"
+	_i=1; while [ "$_i" -le 16 ]; do tsem deny add "aa:bb:cc:01:00:$(printf '%02x' $_i)" >/dev/null 2>&1; _i=$((_i + 1)); done
+	tsem deny add aa:bb:cc:02:00:01 >/dev/null 2>&1 && fail "more than 16 accepted"
+	tsem deny remove "$M1" >/dev/null 2>&1 || fail "remove failed"
+	case $(tsem deny list) in *"$M1"*) fail "still listed" ;; esac
+	tsem deny frobnicate >/dev/null 2>&1 && fail "unknown subcommand accepted"
+	return 0
+}
+
+test_the_deny_list_is_independent_of_the_split_list_and_changes_flush_the_device() {
+	tsem device add "$M1" >/dev/null 2>&1
+	tsem deny add "$M2" >/dev/null 2>&1 || fail "add failed"
+	assert_eq split_list "$M1" "$(tsem device list)"
+	assert_eq deny_list "$M2" "$(tsem deny list)"
+	assert_contains flush "flush $M2" "$(cat "$TSEM_MOCK_DIR/events")"
+}
+
+test_changing_the_deny_list_never_opens_the_guard() {
+	go_exit
+	_e=$(wc -l <"$TSEM_MOCK_DIR/events" | tr -d ' ')
+	tsem deny add "$M2" >/dev/null 2>&1
+	tsem deny remove "$M2" >/dev/null 2>&1
+	assert_eq guard exit "$(guard)"
+	assert_never_open_after "$_e"
+}
+
+test_an_invalid_deny_list_in_the_config_file_is_ignored() {
+	printf 'TSEM_DENY_MACS="not-a-mac"\n' >>"$TSEM_CONF"
+	assert_eq ignored "" "$(tsem deny list)"
+}

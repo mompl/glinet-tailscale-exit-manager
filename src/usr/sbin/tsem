@@ -1193,7 +1193,7 @@ cmd_verify_nodes() {
 
 # Only these keys can be changed from outside; everything else stays an expert edit of tsem.conf.
 # The exit nodes are an ordered list (TSEM_NODES / TSEM_NODE_NAMES). TSEM_PRIMARY/SECONDARY (+ _NAME) still work: they set rank 1 and 2.
-_CFG_EDIT="TSEM_NODES TSEM_NODE_NAMES TSEM_PRIMARY TSEM_PRIMARY_NAME TSEM_SECONDARY TSEM_SECONDARY_NAME TSEM_AUTO_RETURN TSEM_MODE_LABEL TSEM_ALLOW_SUBNETS4 TSEM_HW_AT_BOOT TSEM_SPLIT_MACS"
+_CFG_EDIT="TSEM_NODES TSEM_NODE_NAMES TSEM_PRIMARY TSEM_PRIMARY_NAME TSEM_SECONDARY TSEM_SECONDARY_NAME TSEM_AUTO_RETURN TSEM_MODE_LABEL TSEM_ALLOW_SUBNETS4 TSEM_HW_AT_BOOT TSEM_SPLIT_MACS TSEM_DENY_MACS"
 
 _cfg_valid() { # KEY VALUE
 	case $1 in
@@ -1205,7 +1205,7 @@ _cfg_valid() { # KEY VALUE
 		case $2 in '') return 0 ;; *[!A-Za-z0-9.-]* | -* | .*) return 1 ;; esac
 		[ "${#2}" -le 63 ] ;;
 	TSEM_AUTO_RETURN) case $2 in 0 | 1) return 0 ;; *) return 1 ;; esac ;;
-	TSEM_SPLIT_MACS) _cf_check_macs "$2" ;;
+	TSEM_SPLIT_MACS | TSEM_DENY_MACS) _cf_check_macs "$2" ;;
 	TSEM_HW_AT_BOOT) case $2 in last | switch) return 0 ;; *) return 1 ;; esac ;;
 	TSEM_MODE_LABEL) case $2 in '' | *[!A-Za-z0-9' '_-]*) return 1 ;; esac; [ "${#2}" -le 20 ] ;;
 	# Networks the router may reach while BLOCKED (e.g. the LANs behind your exit nodes): at most 8 entries, each /16 or smaller.
@@ -1279,7 +1279,7 @@ cmd_config() {
 	set)
 		[ $# -ge 1 ] || die "usage: tsem config set KEY=VALUE ... (keys: $_CFG_EDIT)"
 		_cc_args="$*"
-		_cc_nl=$TSEM_NODES _cc_nn=$TSEM_NODE_NAMES _cc_sub=0 _cc_macs=0 _cc_flush='' _cc_nodekeys=0 _cc_other='' _cc_newmacs=$TSEM_SPLIT_MACS
+		_cc_nl=$TSEM_NODES _cc_nn=$TSEM_NODE_NAMES _cc_sub=0 _cc_macs=0 _cc_deny=0 _cc_flush='' _cc_nodekeys=0 _cc_other='' _cc_newmacs=$TSEM_SPLIT_MACS
 		for _cc_a in "$@"; do
 			case $_cc_a in *=*) ;; *) DIE_RC=2 die "expected KEY=VALUE, got '$(safe_word "$_cc_a")'" ;; esac
 			_cc_k=${_cc_a%%=*} _cc_v=${_cc_a#*=}
@@ -1299,6 +1299,12 @@ cmd_config() {
 				_cc_old=$(printf '%s\n' ${TSEM_SPLIT_MACS:-} | sort | tr '\n' ' ')
 				_cc_new=$(printf '%s\n' $_cc_v | sort | tr '\n' ' ')
 				[ "$_cc_new" = "$_cc_old" ] || { _cc_macs=1; _cc_flush="${TSEM_SPLIT_MACS:-} $_cc_v"; }
+				_cc_other="$_cc_other
+$_cc_a" ;;
+			TSEM_DENY_MACS)
+				_cc_old=$(printf '%s\n' ${TSEM_DENY_MACS:-} | sort | tr '\n' ' ')
+				_cc_new=$(printf '%s\n' $_cc_v | sort | tr '\n' ' ')
+				[ "$_cc_new" = "$_cc_old" ] || { _cc_deny=1; _cc_flush="$_cc_flush ${TSEM_DENY_MACS:-} $_cc_v"; }
 				_cc_other="$_cc_other
 $_cc_a" ;;
 			TSEM_ALLOW_SUBNETS4)
@@ -1357,7 +1363,7 @@ TSEM_SECONDARY_NAME=$_cc_w2"
 		[ "$_cc_nodes" -ne 1 ] || fo_reset
 		# the released networks are part of the installed rules: re-apply the CURRENT guard with the new value now,
 		# otherwise the file and the kernel disagree until the next mode change
-		if [ "$_cc_sub" -eq 1 ] || [ "$_cc_macs" -eq 1 ]; then
+		if [ "$_cc_sub" -eq 1 ] || [ "$_cc_macs" -eq 1 ] || [ "$_cc_deny" -eq 1 ]; then
 			_cc_g=$(be_guard_get)
 			# DIRECT: the list decides whether the listed devices are held, so the guard follows the list at once (never a window of up to a minute)
 			if [ "$_cc_macs" -eq 1 ] && [ "$(intent_mode_peek)" = direct ]; then
@@ -1365,10 +1371,10 @@ TSEM_SECONDARY_NAME=$_cc_w2"
 				( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; }
 			else
 			case $_cc_g in
-			exit | blocked) ( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; } ;;
+			exit | blocked | open) ( conf_reload; be_guard_set "$_cc_g" ) || { lock_release; die "saved, but the rules could not be re-applied (the guard stays as it was)"; } ;;
 			esac
 			fi
-			[ "$_cc_macs" -ne 1 ] || be_dev_flush "$(printf '%s
+			[ "$_cc_macs" -ne 1 ] && [ "$_cc_deny" -ne 1 ] || be_dev_flush "$(printf '%s
 ' $_cc_flush | sort -u | tr '
 ' ' ')"
 		fi
@@ -1436,6 +1442,39 @@ cmd_device() {
 		echo "device $_dv_mac: $_dv_sub done"
 		;;
 	*) die "usage: tsem device list [--json] | add MAC | remove MAC | name MAC [NAME]" ;;
+	esac
+}
+
+# ---- devices without Internet (1.7.0): `tsem deny list [--json] | add MAC | remove MAC`. The list is TSEM_DENY_MACS (up to 16 MACs). Whatever the mode, a device on
+# the list is rejected for everything the router would forward, except traffic inside the LAN (see docs/rc/deny.md). Changing the list re-applies the rules and
+# flushes the tracked connections of the affected devices, so the device is cut off at once.
+cmd_deny() {
+	_dy_sub=${1:-list}
+	[ $# -gt 0 ] && shift
+	case $_dy_sub in
+	list)
+		if [ "${1:-}" = --json ]; then
+			_dy_j='' _dy_first=1
+			for _dy_m in ${TSEM_DENY_MACS:-}; do _dy_j="$_dy_j$([ "$_dy_first" = 1 ] || printf ',')\"$_dy_m\""; _dy_first=0; done
+			printf '{"devices":[%s],"max":16}\n' "$_dy_j"
+		else
+			for _dy_m in ${TSEM_DENY_MACS:-}; do echo "$_dy_m"; done
+		fi
+		;;
+	add | remove)
+		_dy_mac=$(_dev_norm "${1:-}")
+		_cf_check_macs "$_dy_mac" && [ -n "$_dy_mac" ] || DIE_RC=2 die "not a valid device address (aa:bb:cc:dd:ee:ff, no multicast): '$(safe_word "${1:-}")'"
+		_dy_new=''
+		for _dy_m in ${TSEM_DENY_MACS:-}; do [ "$_dy_m" = "$_dy_mac" ] || _dy_new="$_dy_new $_dy_m"; done
+		if [ "$_dy_sub" = add ]; then _dy_new="$_dy_new $_dy_mac"; fi
+		# shellcheck disable=SC2086
+		_dy_new=$(echo $_dy_new)
+		if [ "$_dy_sub" = add ]; then _cf_check_macs "$_dy_new" || DIE_RC=2 die "at most 16 devices: remove one first"; fi
+		cmd_config set "TSEM_DENY_MACS=$_dy_new" >/dev/null || return $?
+		log "deny $_dy_sub $_dy_mac"
+		echo "device $_dy_mac: $_dy_sub done (no Internet through the router)"
+		;;
+	*) die "usage: tsem deny list [--json] | add MAC | remove MAC" ;;
 	esac
 }
 
@@ -1988,6 +2027,7 @@ selftest) cmd_selftest ;;
 verify-nodes) cmd_verify_nodes ;;
 config) cmd_config "$@" ;;
 device) cmd_device "$@" ;;
+deny) cmd_deny "$@" ;;
 serve) cmd_serve "$@" ;;
 profile) cmd_profile "$@" ;;
 nodes) cmd_nodes "$@" ;;

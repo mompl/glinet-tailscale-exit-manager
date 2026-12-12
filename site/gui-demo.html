@@ -61,6 +61,8 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui
         case 'profile_list': return s.profile_list;
         case 'devices': return devs();
         case 'device_set': { var d1 = devs().result.devices.filter(function (x) { return x.mac === p.mac; })[0]; if (d1) d1.listed = !!p.enable; return { ok: true, message: 'tsem: device ' + (p.enable ? 'add' : 'remove') + ' ' + p.mac }; }
+        case 'deny_set': { var d3 = devs().result.devices.filter(function (x) { return x.mac === p.mac; })[0]; if (d3) d3.denied = !!p.enable; return { ok: true, message: 'tsem: deny ' + (p.enable ? 'add' : 'remove') + ' ' + p.mac }; }
+        case 'deny_set': { var d3 = devs().result.devices.filter(function (x) { return x.mac === p.mac; })[0]; if (d3) d3.denied = !!p.enable; return { ok: true, message: 'tsem: deny ' + (p.enable ? 'add' : 'remove') + ' ' + p.mac }; }
         case 'device_name': { var d2 = devs().result.devices.filter(function (x) { return x.mac === p.mac; })[0]; if (d2) d2.label = p.name || ''; return { ok: true, message: 'tsem: device name ' + p.mac + ': ' + (p.name ? 'set' : 'removed') }; }
         case 'set_mode':
           clearTimeout(timer);

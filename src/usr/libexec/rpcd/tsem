@@ -22,6 +22,7 @@
 #   ubus call tsem notify_get    read   message settings (server names and whether a token exists; never the topic or a token)
 #   ubus call tsem notify_set    write  {"public":true | "server","topic", "fallback_server","fallback_topic","token","fallback_token","name","events"}
 #   ubus call tsem notify_test   write  sends a test message now
+#   ubus call tsem deny_set      write  {"mac":"aa:bb:cc:dd:ee:ff","enable":true|false}: keep a device off the Internet (1.7.0)
 #   ubus call tsem config_set    write  {"nodes","node_names","primary","primary_name","secondary","secondary_name","auto_return"}
 #
 # Every reply is one JSON object with "ok". On errors: "error" (message) and "code" (see below).
@@ -173,17 +174,18 @@ do_devices() {
 	_af=${TSEM_ARP_FILE:-/proc/net/arp}; [ -r "$_af" ] || _af=/dev/null
 	_nf=${TSEM_DEVICES_FILE:-$(dirname "${TSEM_CONF:-/etc/tsem/tsem.conf}")/devices.conf}; [ -r "$_nf" ] || _nf=/dev/null
 	_ls=$("$TSEM_BIN" device list 2>/dev/null | tr '\n' ' ')
-	_dj=$(awk -v listed="$_ls" -v lf="$_lf" -v nf="$_nf" '
+	_dn=$("$TSEM_BIN" deny list 2>/dev/null | tr "\n" " ")
+	_dj=$(awk -v listed="$_ls" -v denied="$_dn" -v lf="$_lf" -v nf="$_nf" '
 		function lab1(s) { gsub(/["\\]/, "", s); return substr(s, 1, 40) }
 		function clean(s) { gsub(/[^A-Za-z0-9._-]/, "", s); return substr(s, 1, 40) }
-		BEGIN { n = split(listed, L, " "); for (i = 1; i <= n; i++) { isl[tolower(L[i])] = 1; seen[tolower(L[i])] = 1 } }
+		BEGIN { n = split(listed, L, " "); for (i = 1; i <= n; i++) { isl[tolower(L[i])] = 1; seen[tolower(L[i])] = 1 } n = split(denied, D, " "); for (i = 1; i <= n; i++) { isd[tolower(D[i])] = 1; seen[tolower(D[i])] = 1 } }
 		FILENAME == nf { i = index($0, "="); if (i == 17 && substr($0, 1, 4) == "DEV_") { k = tolower(substr($0, 5, 12)); if (k ~ /^[0-9a-f]+$/) lab[substr(k,1,2) ":" substr(k,3,2) ":" substr(k,5,2) ":" substr(k,7,2) ":" substr(k,9,2) ":" substr(k,11,2)] = lab1(substr($0, i + 1)) } next }
 		FILENAME == lf && NF >= 4 { m = tolower($2); if (m ~ /^([0-9a-f][0-9a-f]:){5}[0-9a-f][0-9a-f]$/) { seen[m] = 1; ip[m] = $3; nm[m] = ($4 == "*" ? "" : $4) } }
 		FILENAME != lf && $6 ~ /^br/ && $4 ~ /^([0-9a-fA-F][0-9a-fA-F]:){5}[0-9a-fA-F][0-9a-fA-F]$/ && $3 != "0x0" { m = tolower($4); on[m] = 1; seen[m] = 1; if (!(m in ip)) ip[m] = $1 }
 		END {
 			first = 1
 			for (m in seen) {
-				printf "%s{\"mac\":\"%s\",\"name\":\"%s\",\"label\":\"%s\",\"ip\":\"%s\",\"online\":%s,\"listed\":%s}", (first ? "" : ","), m, clean(nm[m]), lab[m], clean(ip[m]), (m in on ? "true" : "false"), (m in isl ? "true" : "false")
+				printf "%s{\"mac\":\"%s\",\"name\":\"%s\",\"label\":\"%s\",\"ip\":\"%s\",\"online\":%s,\"listed\":%s,\"denied\":%s}", (first ? "" : ","), m, clean(nm[m]), lab[m], clean(ip[m]), (m in on ? "true" : "false"), (m in isl ? "true" : "false"), (m in isd ? "true" : "false")
 				first = 0
 			}
 		}' "$_nf" "$_lf" "$_af" 2>/dev/null)
@@ -196,6 +198,15 @@ do_device_set() {
 	case $_e in 1 | true) _e=add ;; 0 | false) _e=remove ;; *) reply_err invalid_argument "enable must be true or false" ;; esac
 	_o=$("$TSEM_BIN" device "$_e" "$_mac" 2>&1)
 	write_reply "device_$_e" $? "$_o"
+}
+
+do_deny_set() {
+	_mac=$(arg mac)
+	case $_mac in [0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]:[0-9A-Fa-f][0-9A-Fa-f]) ;; *) reply_err invalid_argument "mac: aa:bb:cc:dd:ee:ff" ;; esac
+	_e=$(arg enable)
+	case $_e in 1 | true) _e=add ;; 0 | false) _e=remove ;; *) reply_err invalid_argument "enable must be true or false" ;; esac
+	_o=$("$TSEM_BIN" deny "$_e" "$_mac" 2>&1)
+	write_reply "deny_$_e" $? "$_o"
 }
 
 do_device_name() {
@@ -316,7 +327,7 @@ do_config_set() {
 case ${1:-} in
 list)
 	cat <<'JSON'
-{"status":{},"config_get":{},"nodes":{},"subnets":{},"egress":{},"leaktest":{},"report":{"days":"string"},"profile_list":{},"profile_use":{"name":"string","force":true},"profile_save":{"name":"string"},"profile_delete":{"name":"string"},"serve_set":{"enable":true,"confirm":true},"devices":{},"device_set":{"mac":"string","enable":true},"device_name":{"mac":"string","name":"string"},"events":{},"diag":{},
+{"status":{},"config_get":{},"nodes":{},"subnets":{},"egress":{},"leaktest":{},"report":{"days":"string"},"profile_list":{},"profile_use":{"name":"string","force":true},"profile_save":{"name":"string"},"profile_delete":{"name":"string"},"serve_set":{"enable":true,"confirm":true},"devices":{},"device_set":{"mac":"string","enable":true},"device_name":{"mac":"string","name":"string"},"deny_set":{"mac":"string","enable":true},"events":{},"diag":{},
 "set_mode":{"mode":"string","source":"string","confirm":true,"duration":"string"},
 "set_failover":{"mode":"string","source":"string"},
 "failover_now":{},"notify_get":{},"notify_test":{},
@@ -346,6 +357,7 @@ call)
 	devices) do_devices ;;
 	device_set) do_device_set ;;
 	device_name) do_device_name ;;
+	deny_set) do_deny_set ;;
 	set_mode) do_set_mode ;;
 	set_failover) do_set_failover ;;
 	failover_now) do_failover_now ;;

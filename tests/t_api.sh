@@ -41,7 +41,7 @@ writes = set(acl["tsem-write"]["write"]["ubus"]["tsem"])
 assert reads.isdisjoint(writes)
 assert set(acl["tsem-write"]["read"]["ubus"]["tsem"]) == reads
 assert reads | writes == set(lst), (reads | writes, set(lst))
-assert writes == {"set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test", "profile_use", "profile_save", "profile_delete", "serve_set", "device_set", "device_name"}
+assert writes == {"set_mode", "set_failover", "failover_now", "config_set", "notify_set", "notify_test", "profile_use", "profile_save", "profile_delete", "serve_set", "device_set", "device_name", "deny_set"}
 # no wildcard / unauthenticated grants anywhere
 raw = open(root + "/src/usr/share/rpcd/acl.d/tsem.json").read()
 assert '"*"' not in raw and "unauthenticated" not in raw
@@ -563,10 +563,10 @@ test_api_devices_lists_the_network_and_marks_the_split_list() {
 	assert_eq ok true "$(printf '%s' "$_r" | jget ok)"
 	assert_eq max 16 "$(printf '%s' "$_r" | jget result.max)"
 	_d=$(printf '%s' "$_r" | jget result.devices)
-	assert_contains lease "'mac': 'aa:bb:cc:00:00:01', 'name': 'phone-chris', 'label': '', 'ip': '10.20.0.50', 'online': True, 'listed': False" "$_d"
-	assert_contains listed "'mac': 'aa:bb:cc:00:00:02', 'name': '', 'label': '', 'ip': '10.20.0.51', 'online': False, 'listed': True" "$_d"
-	assert_contains arp_only "'mac': 'aa:bb:cc:00:00:99', 'name': '', 'label': '', 'ip': '10.20.0.99', 'online': True, 'listed': False" "$_d"
-	assert_contains unseen_listed "'mac': 'aa:bb:cc:00:00:55', 'name': '', 'label': '', 'ip': '', 'online': False, 'listed': True" "$_d"
+	assert_contains lease "'mac': 'aa:bb:cc:00:00:01', 'name': 'phone-chris', 'label': '', 'ip': '10.20.0.50', 'online': True, 'listed': False, 'denied': False" "$_d"
+	assert_contains listed "'mac': 'aa:bb:cc:00:00:02', 'name': '', 'label': '', 'ip': '10.20.0.51', 'online': False, 'listed': True, 'denied': False" "$_d"
+	assert_contains arp_only "'mac': 'aa:bb:cc:00:00:99', 'name': '', 'label': '', 'ip': '10.20.0.99', 'online': True, 'listed': False, 'denied': False" "$_d"
+	assert_contains unseen_listed "'mac': 'aa:bb:cc:00:00:55', 'name': '', 'label': '', 'ip': '', 'online': False, 'listed': True, 'denied': False" "$_d"
 	case $_d in *aa:bb:cc:00:00:88*) fail "a neighbour of the uplink side must not be listed" ;; esac
 	case $_d in *aa:bb:cc:00:00:77*) fail "an incomplete neighbour entry (flags 0x0) must not be listed" ;; esac
 	unset TSEM_DHCP_LEASES TSEM_ARP_FILE
@@ -591,6 +591,34 @@ test_api_device_set_adds_and_removes_and_validates() {
 		assert_eq "bad:$_m" false "$(api device_set "{\"mac\":\"$_m\",\"enable\":true}" | jget ok)"
 	done
 	assert_eq noenable false "$(api device_set '{"mac":"aa:bb:cc:00:00:01"}' | jget ok)"
+}
+
+test_api_deny_set_adds_and_removes_and_validates() {
+	_api_setup
+	assert_eq add true "$(api deny_set '{"mac":"AA:BB:CC:00:00:01","enable":true}' | jget ok)"
+	assert_eq listed aa:bb:cc:00:00:01 "$(tsem deny list)"
+	assert_eq split_list_untouched "" "$(tsem device list)"
+	assert_eq remove true "$(api deny_set '{"mac":"aa:bb:cc:00:00:01","enable":false}' | jget ok)"
+	assert_eq gone "" "$(tsem deny list)"
+	for _m in '' 'zz:bb:cc:00:00:01' 'aa:bb' 'aa:bb:cc:00:00:01;id' '01:00:5e:00:00:01'; do
+		assert_eq "bad:$_m" false "$(api deny_set "{\"mac\":\"$_m\",\"enable\":true}" | jget ok)"
+	done
+	assert_eq noenable false "$(api deny_set '{"mac":"aa:bb:cc:00:00:01"}' | jget ok)"
+}
+
+test_api_devices_marks_the_deny_list_independent_of_the_split_list() {
+	_api_setup
+	printf '1790000000 aa:bb:cc:00:00:01 10.20.0.50 cam-garden 01:aa\n' >"$T/leases"
+	: >"$T/arp"
+	export TSEM_DHCP_LEASES="$T/leases" TSEM_ARP_FILE="$T/arp"
+	tsem deny add aa:bb:cc:00:00:01 >/dev/null 2>&1
+	tsem deny add aa:bb:cc:00:00:66 >/dev/null 2>&1
+	tsem device add aa:bb:cc:00:00:02 >/dev/null 2>&1
+	_d=$(api devices | jget result.devices)
+	assert_contains denied_seen "'mac': 'aa:bb:cc:00:00:01', 'name': 'cam-garden', 'label': '', 'ip': '10.20.0.50', 'online': False, 'listed': False, 'denied': True" "$_d"
+	assert_contains denied_unseen "'mac': 'aa:bb:cc:00:00:66', 'name': '', 'label': '', 'ip': '', 'online': False, 'listed': False, 'denied': True" "$_d"
+	assert_contains split_only "'mac': 'aa:bb:cc:00:00:02', 'name': '', 'label': '', 'ip': '', 'online': False, 'listed': True, 'denied': False" "$_d"
+	unset TSEM_DHCP_LEASES TSEM_ARP_FILE
 }
 
 test_api_set_mode_accepts_split() {

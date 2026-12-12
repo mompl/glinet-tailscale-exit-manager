@@ -22,6 +22,7 @@ Whitelisted `KEY=value` lines only; values containing `$ ` `` ` `` `; | & < > ( 
 | TSEM_DNS_REDIRECT | optional IPv4 resolver LAN DNS is DNAT-ed to while protected |
 | TSEM_HW_AT_BOOT | `switch` (default): after a reboot the position of the hardware switch decides (ON = EXIT, OFF = SPLIT, also when the stored mode was DIRECT or BLOCKED); `last`: a replay of an unchanged position keeps the stored mode. The switch also always wins whenever it is moved. See `docs/rc/operations.md` |
 | TSEM_SPLIT_MACS | the split list (MAC addresses, up to 16): in SPLIT they use the exit node, in DIRECT they stay blocked; manage it with `tsem device add|remove|list`, names with `tsem device name` (stored in `devices.conf`), see `docs/rc/split.md` |
+| TSEM_DENY_MACS | devices without Internet (MAC addresses, up to 16): rejected for everything the router forwards, in every mode, also through the exit node; manage it with `tsem deny add|remove|list`, see `docs/rc/deny.md` |
 
 Run `tsem diag` to see the effective values.
 

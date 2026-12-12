@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0
+
+Added
+- **Devices without Internet**: `tsem deny add|remove|list MAC` (`TSEM_DENY_MACS`, up to 16). A listed device (an IP camera, say) is rejected for everything the router forwards, in every mode and also through the exit node, also on connections that already exist; traffic inside the LAN stays open. The rules are the first of the TSEM chain, in front of tailscaled's own accept for traffic to its interface (which made ordinary firewall rules and the GL.iNet client block ineffective on the exit path). Verified like the kill switch. See `docs/rc/deny.md`.
+- Netns tests with the real kernel: direct, exit, established connection, flushed firewall.
+
+- **GUI:** a card "Devices without Internet" (German: "Geräte ohne Internet") under the devices of the SPLIT mode, built from the same tiles: name, address, online state, a switch, rename, add by address. New API call `deny_set` (write) and a `denied` flag in `devices`.
+
+Not included yet: Home Assistant control for the list (GUI, command line and `tsem.conf` work).
+
 ## 1.6.1
 
 Fixed

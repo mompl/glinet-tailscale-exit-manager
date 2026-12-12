@@ -293,6 +293,65 @@ def s_split_teardown_removes_everything(e):
     check(e.client() in ("WAN", "TUN") and e.d() in ("WAN", "TUN"), "after teardown nothing is held back")
 
 
+# ---- 1.7.0: devices without Internet (TSEM_DENY_MACS)
+def _go_exit(e, maxticks=14):
+    e.tsem("set", "exit", "--no-wait", "--source", "test")
+    for _ in range(maxticks):
+        if e.status()["state"] in ("PRIMARY_ACTIVE", "SECONDARY_ACTIVE"):
+            return
+        e.tick()
+    raise Fail("did not become active: " + str(e.status()))
+
+
+def s_deny_stops_the_listed_device_in_direct_mode_and_leaves_the_others(e):
+    e.tsem("device", "remove", M_C, check_rc=True)
+    e.tsem("set", "direct", "--no-wait", check_rc=True)
+    check(e.d("udp") == "WAN" and e.client("udp") == "WAN", "precondition: both direct")
+    e.tsem("deny", "add", M_D, check_rc=True)
+    check(e.d("udp") is None and e.d("tcp") is None, "the denied device must have no Internet")
+    check(e.client("udp") == "WAN" and e.client("tcp") == "WAN", "the other device is unaffected")
+    check(e.d("udp", "10.20.0.1", 9001) == "ROUTER", "the denied device still reaches the router")
+    check(e.status()["leak_risk"] == "false", str(e.status()))
+    e.tsem("deny", "remove", M_D, check_rc=True)
+    check(e.d("udp") == "WAN" and e.d("tcp") == "WAN", "removed from the list: direct again")
+
+
+def s_deny_stops_the_listed_device_in_exit_mode_also_through_the_tunnel(e):
+    e.tsem("device", "remove", M_C, check_rc=True)
+    _go_exit(e)
+    check(e.d("udp") == "TUN" and e.client("udp") == "TUN", "precondition: both use the tunnel")
+    e.tsem("deny", "add", M_D, check_rc=True)
+    check(e.d("udp") is None and e.d("tcp") is None, "the denied device must not reach the Internet through the exit node either")
+    check(e.client("udp") == "TUN" and e.client("tcp") == "TUN", "the other device keeps the tunnel")
+    st = e.status()
+    check(st["state"] == "PRIMARY_ACTIVE" and st["guard"] == "exit" and st["leak_risk"] == "false", str(st))
+
+
+def s_deny_cuts_an_established_connection(e):
+    e.tsem("device", "remove", M_C, check_rc=True)
+    e.tsem("set", "direct", "--no-wait", check_rc=True)
+    ctl_r, ctl_w = os.pipe()
+    res_r, res_w = os.pipe()
+    e.D.spawn(held_tcp, INTERNET, ctl_r, res_w)
+    kind, first = pickle.loads(os.read(res_r, 4096))
+    check(first == "WAN", "the flow must start on the WAN path, got %r" % (first,))
+    e.tsem("deny", "add", M_D, check_rc=True)
+    os.write(ctl_w, b"g")
+    kind, second = pickle.loads(os.read(res_r, 4096))
+    check(second is None, "an ESTABLISHED flow of the denied device kept working: %r" % (second,))
+
+
+def s_deny_survives_a_firewall_flush_with_the_guard_reasserted(e):
+    e.tsem("device", "remove", M_C, check_rc=True)
+    e.tsem("set", "direct", "--no-wait", check_rc=True)
+    e.tsem("deny", "add", M_D, check_rc=True)
+    e.R.run("iptables -F FORWARD")
+    for _ in range(4):
+        e.tick()
+    check(e.d("udp") is None, "after the firewall was flushed the tick must restore the deny rules")
+    check(e.status()["guard"] == "open", str(e.status()))
+
+
 SCENARIOS = [v for k, v in sorted(globals().items()) if k.startswith("s_")]
 
 

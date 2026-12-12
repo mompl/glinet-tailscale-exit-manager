@@ -242,6 +242,45 @@ async function main() {
 	ctl('device', 'remove', 'aa:bb:cc:00:00:01'); ctl('device', 'remove', 'aa:bb:cc:00:00:09');
 	m.stop();
 
+	// ---------- devices without Internet (1.7.0): the second card, built from the same tiles as the SPLIT list
+	{
+		const md = mount(comp); await settle();
+		const findX = (n, k, v) => { if (!n || typeof n !== 'object') return null; if (n.data && n.data.attrs && n.data.attrs[k] === v) return n; for (const c of n.children || []) { const r = findX(c, k, v); if (r) return r; } return null; };
+		const mac = 'aa:bb:cc:00:00:01';
+		fs.writeFileSync(mock + '/leases-gui', '1790000000 ' + mac + ' 10.20.0.50 cam-garden 01\n');
+		await md.vm.loadDevices(); await settle();
+		assert.ok(/Devices without Internet/.test(text(md.tree())), 'the card for devices without Internet is shown');
+		let sw = findX(md.tree(), 'data-deny-mac', mac);
+		assert.ok(sw, 'the device has its own switch in that card');
+		assert.strictEqual(sw.data.domProps.checked, false, 'not on the list yet');
+		requests.length = 0;
+		sw.data.on.change({ target: { checked: true } }); await settle();
+		assert.deepStrictEqual(reqs('deny_set').map(p => p.p), [{ mac, enable: true }], 'switching it on sends the address');
+		assert.strictEqual(reqs('device_set').length, 0, 'the SPLIT list is not touched');
+		assert.ok(ctl('deny', 'list').stdout.includes(mac), 'the router has the device on the deny list');
+		assert.ok(!ctl('device', 'list').stdout.includes(mac), 'and not on the SPLIT list');
+		sw = findX(md.tree(), 'data-deny-mac', mac);
+		assert.strictEqual(sw.data.domProps.checked, true, 'the switch shows the device as denied');
+		assert.strictEqual(findX(md.tree(), 'data-mac', mac).data.domProps.checked, false, 'the SPLIT switch of the same device stays off');
+		md.vm.denymac = 'zz:zz'; requests.length = 0;
+		await click(md.tree, 'tsem-btn-deny-add'); await settle();
+		assert.strictEqual(reqs('deny_set').length, 0, 'an invalid address never reaches the router');
+		md.vm.denymac = 'AA-BB-CC-00-00-07';
+		await click(md.tree, 'tsem-btn-deny-add'); await settle();
+		assert.ok(ctl('deny', 'list').stdout.includes('aa:bb:cc:00:00:07'), 'a device can be added by its address');
+		findX(md.tree(), 'data-rename-deny', mac).data.on.click();
+		assert.ok(findX(md.tree(), 'data-mac', mac) && findX(md.tree(), 'data-mac', mac).tag === 'input', 'renaming opens in the card where it was started');
+		assert.ok(findX(md.tree(), 'data-rename', mac), 'the same device in the SPLIT card is not in rename mode');
+		md.vm.cancelRename();
+		requests.length = 0;
+		findX(md.tree(), 'data-deny-mac', mac).data.on.change({ target: { checked: false } }); await settle();
+		assert.deepStrictEqual(reqs('deny_set').map(p => p.p), [{ mac, enable: false }], 'switching it off sends the address');
+		assert.ok(!ctl('deny', 'list').stdout.includes(mac), 'the device is off the deny list');
+		ctl('deny', 'remove', 'aa:bb:cc:00:00:07');
+		fs.writeFileSync(mock + '/leases-gui', '1790000000 aa:bb:cc:00:00:01 10.20.0.50 phone-chris 01\n');
+		md.stop();
+	}
+
 	// ---------- loading state: the first answer is still on its way, that is not an error
 	{
 		const ml = mount(comp);

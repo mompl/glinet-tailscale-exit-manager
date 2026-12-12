@@ -173,7 +173,7 @@ var CSS = [
 return {
 	name: 'tsem',
 	data: function() {
-		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
+		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editCard: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', denymac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
 	},
 	created: function() {
 		var self = this;
@@ -202,8 +202,8 @@ return {
 			var o = Object.assign({}, this.hintsOpen); o[k] = !o[k]; this.hintsOpen = o;
 			try { window.localStorage.setItem('tsem-hints', JSON.stringify(o)); } catch (e) { /* not remembered, still works */ }
 		},
-		startRename: function(x) { this.editMac = x.mac; this.editName = x.label || x.name || ''; this.msg = ''; },
-		cancelRename: function() { this.editMac = ''; this.editName = ''; },
+		startRename: function(x, card) { this.editMac = x.mac; this.editCard = card || "split"; this.editName = x.label || x.name || ''; this.msg = ''; },
+		cancelRename: function() { this.editMac = ''; this.editCard = ''; this.editName = ''; },
 		saveRename: function() {
 			var self = this, n = String(self.editName || '').trim();
 			if (n.length > 40 || /["\$`=|]/.test(n) || /[\x00-\x1f]/.test(n)) { self.say(T('devices_name_bad', self.l), true); return Promise.resolve(); }
@@ -338,6 +338,15 @@ return {
 				var self = this, m = String(self.dmac || '').trim().toLowerCase().replace(/-/g, ':');
 				if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m)) { self.say(T('devices_bad', self.l), true); return null; }
 				return self.act(self.call('device_set', { mac: m, enable: true })).then(function() { self.dmac = ''; return self.loadDevices(); });
+			},
+			toggleDeny: function(mac, on) {
+				var self = this;
+				return self.act(self.call('deny_set', { mac: mac, enable: !!on })).then(function() { return self.loadDevices(); });
+			},
+			addDeny: function() {
+				var self = this, m = String(self.denymac || '').trim().toLowerCase().replace(/-/g, ':');
+				if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(m)) { self.say(T('devices_bad', self.l), true); return null; }
+				return self.act(self.call('deny_set', { mac: m, enable: true })).then(function() { self.denymac = ''; return self.loadDevices(); });
 			},
 			keepDirect: function() { return this.act(this.call('set_mode', { mode: 'direct', source: 'gui', confirm: true })); },
 		failNow: function() { return this.act(this.call('failover_now')); },
@@ -629,31 +638,41 @@ return {
 			]),
 			ihint('profile', T('profile_hint', l))
 		], 'profile'));
-		var dv = (self.devices && self.devices.devices) || [], dsplit = !!(st && (st.mode === 'split' || st.mode === 'direct'));
-		dv = dv.slice().sort(function(a, b) { return (b.listed ? 1 : 0) - (a.listed ? 1 : 0) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name || a.mac).localeCompare(String(b.name || b.mac)); });
-		kids.push(card(T('devices', l), [
-			row(T('active_exit', l), el('span', '', (st && st.active_exit) ? nodeName(st.active_exit) : T('none', l))),
-			dv.length ? el('div', 'tsem-dgrid', dv.map(function(x) {
-				var editing = self.editMac === x.mac, shown = x.label || x.name || T('devices_noname', l);
-				return el('div', 'tsem-dev', [
-					editing ? h('input', { class: 'tsem-select tsem-dname', attrs: { type: 'text', maxlength: '40', autocomplete: 'off', 'data-mac': x.mac, 'aria-label': T('devices_rename', l) }, domProps: { value: self.editName }, on: { input: function(e) { self.editName = e.target.value; } } })
-						: el('div', 'tsem-dtitle', [ h('b', {}, shown), h('button', { class: 'tsem-ibtn', attrs: { type: 'button', 'data-rename': x.mac, 'aria-label': T('devices_rename', l), title: T('devices_rename', l) }, on: { click: function() { self.startRename(x); } } }, [ icon('pencil', 16) ]) ]),
-					h('small', {}, x.mac),
-					h('small', {}, x.ip || '\u00a0'),
-					editing ? el('div', 'tsem-actions tsem-dact', [ btn('tsem-btn-dev-save', T('save', l), self.saveRename, 'tsem-primary'), btn('tsem-btn-dev-cancel', T('devices_back', l), self.cancelRename, 'tsem-ghost') ]) : null,
-					el('div', 'tsem-dctl', [
-						chip(x.online ? 'ok' : 'mute', T(x.online ? 'devices_online' : 'devices_offline', l)),
-						h('label', { class: 'tsem-switch' }, [ h('input', { attrs: { 'data-mac': x.mac, type: 'checkbox' }, domProps: { checked: !!x.listed }, on: { change: function(e) { self.toggleDevice(x.mac, e.target.checked); } } }), el('span', 'tsem-slider', '') ])
-					])
-				]);
-			})) : el('div', 'tsem-hint', T('devices_none', l)),
-			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-dev-refresh', type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: function() { self.loadDevices(); } } }, T('devices_refresh', l)) ]),
-			ihint('devices', T('devices_noname_hint', l)),
-			row(T('devices_mac', l), h('input', { class: 'tsem-select', attrs: { id: 'tsem-dev-mac', type: 'text', maxlength: '17', autocomplete: 'off', placeholder: 'aa:bb:cc:dd:ee:ff' }, domProps: { value: self.dmac }, on: { input: function(e) { self.dmac = e.target.value; } } })),
-			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: 'tsem-btn-dev-add', type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: self.addDevice } }, T('devices_add', l)) ]),
-			dsplit ? null : el('div', 'tsem-msg', T('devices_note', l)),
-			ihint('devices', T('devices_hint', l))
-		], 'devices'));
+		var dsplit = !!(st && (st.mode === 'split' || st.mode === 'direct'));
+		/* one tile list for both device cards: o.kind 'split' = the devices of the SPLIT mode, 'deny' = devices without Internet (1.7.0); the same look, an own list each */
+		function devCard(o) {
+			var dv = ((self.devices && self.devices.devices) || []).slice(), fl = o.flag, kind = o.kind;
+			dv.sort(function(a, b) { return (b[fl] ? 1 : 0) - (a[fl] ? 1 : 0) || (b.online ? 1 : 0) - (a.online ? 1 : 0) || String(a.name || a.mac).localeCompare(String(b.name || b.mac)); });
+			return card(T(o.title, l), [
+				o.head || null,
+				dv.length ? el('div', 'tsem-dgrid', dv.map(function(x) {
+					var editing = self.editMac === x.mac && (self.editCard || 'split') === kind, shown = x.label || x.name || T('devices_noname', l);
+					return el('div', 'tsem-dev', [
+						editing ? h('input', { class: 'tsem-select tsem-dname', attrs: { type: 'text', maxlength: '40', autocomplete: 'off', 'data-mac': x.mac, 'aria-label': T('devices_rename', l) }, domProps: { value: self.editName }, on: { input: function(e) { self.editName = e.target.value; } } })
+							: el('div', 'tsem-dtitle', [ h('b', {}, shown), h('button', { class: 'tsem-ibtn', attrs: { type: 'button', 'data-rename': kind === 'split' ? x.mac : null, 'data-rename-deny': kind === 'deny' ? x.mac : null, 'aria-label': T('devices_rename', l), title: T('devices_rename', l) }, on: { click: function() { self.startRename(x, kind); } } }, [ icon('pencil', 16) ]) ]),
+						h('small', {}, x.mac),
+						h('small', {}, x.ip || ' '),
+						editing ? el('div', 'tsem-actions tsem-dact', [ btn('tsem-btn-dev-save', T('save', l), self.saveRename, 'tsem-primary'), btn('tsem-btn-dev-cancel', T('devices_back', l), self.cancelRename, 'tsem-ghost') ]) : null,
+						el('div', 'tsem-dctl', [
+							chip(x.online ? 'ok' : 'mute', T(x.online ? 'devices_online' : 'devices_offline', l)),
+							h('label', { class: 'tsem-switch' }, [ h('input', { attrs: kind === 'split' ? { 'data-mac': x.mac, type: 'checkbox' } : { 'data-deny-mac': x.mac, type: 'checkbox' }, domProps: { checked: !!x[fl] }, on: { change: function(e) { self[o.toggle](x.mac, e.target.checked); } } }), el('span', 'tsem-slider', '') ])
+						])
+					]);
+				})) : el('div', 'tsem-hint', T('devices_none', l)),
+				el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: o.ids.refresh, type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: function() { self.loadDevices(); } } }, T('devices_refresh', l)) ]),
+				ihint(o.hk, T('devices_noname_hint', l)),
+				row(T('devices_mac', l), h('input', { class: 'tsem-select', attrs: { id: o.ids.mac, type: 'text', maxlength: '17', autocomplete: 'off', placeholder: 'aa:bb:cc:dd:ee:ff' }, domProps: { value: self[o.field] }, on: { input: function(e) { self[o.field] = e.target.value; } } })),
+				el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn tsem-ghost', attrs: { id: o.ids.add, type: 'button', disabled: self.busy ? 'disabled' : null }, on: { click: self[o.addFn] } }, T('devices_add', l)) ]),
+				o.note || null,
+				ihint(o.hk, T(o.hint, l))
+			], o.hk);
+		}
+		kids.push(devCard({ kind: 'split', flag: 'listed', title: 'devices', hk: 'devices', hint: 'devices_hint', toggle: 'toggleDevice', addFn: 'addDevice', field: 'dmac', ids: { refresh: 'tsem-btn-dev-refresh', mac: 'tsem-dev-mac', add: 'tsem-btn-dev-add' },
+			head: row(T('active_exit', l), el('span', '', (st && st.active_exit) ? nodeName(st.active_exit) : T('none', l))),
+			note: dsplit ? null : el('div', 'tsem-msg', T('devices_note', l)) }));
+		/* devices without Internet: the router stops everything these devices send to the Internet, in every mode, also through the exit node; the local network stays open */
+		kids.push(devCard({ kind: 'deny', flag: 'denied', title: 'deny', hk: 'deny', hint: 'deny_hint', toggle: 'toggleDeny', addFn: 'addDeny', field: 'denymac', ids: { refresh: 'tsem-btn-deny-refresh', mac: 'tsem-deny-mac', add: 'tsem-btn-deny-add' },
+			head: el('div', 'tsem-hint', T('deny_lead', l)) }));
 		var sv = !!(st && st.serve === 'on');
 		kids.push(card(T('serve', l), [
 			el('div', 'tsem-msg', T(sv ? 'serve_state_on' : 'serve_state_off', l), { id: 'tsem-serve-state' }),

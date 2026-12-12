@@ -84,12 +84,25 @@ _g_fw_one() { # state "extra match" (the family variables _tn and _as are set by
 	done
 }
 
+# 1.7.0: devices that never get the Internet (TSEM_DENY_MACS). The first rules of the chain, in EVERY state (also open): a device on the list may reach the
+# LAN interfaces (the cameras stay usable inside the network), everything else it sends through the router is rejected, also on connections that already exist
+# (the chain sits in front of every ESTABLISHED accept, and in front of the unconditional accept that tailscaled adds for traffic to its interface).
+_g_deny_rules() {
+	for _dm in $TSEM_DENY_MACS; do
+		for _l in $TSEM_LAN_IFACES; do
+			for _x in $TSEM_LAN_IFACES; do echo "-A TSEM_FWD -i $_l -m mac --mac-source $_dm -o $_x -j RETURN"; done
+			echo "-A TSEM_FWD -i $_l -m mac --mac-source $_dm -m comment --comment tsem:deny -j REJECT"
+		done
+	done
+}
+
 _g_fw_rules() { # family state
 	if [ "$1" = 4 ]; then _tn=$TSEM_TAILNET4 _as=$TSEM_ALLOW_SUBNETS4
 	else _tn=$TSEM_TAILNET6 _as=$TSEM_ALLOW_SUBNETS6; fi
 	echo '*filter'
 	echo ':TSEM_FWD - [0:0]'
 	echo '-F TSEM_FWD'
+	_g_deny_rules
 	if [ "$2" = open ]; then
 		echo '-A TSEM_FWD -m comment --comment tsem:open -j RETURN'
 	elif _scope_split; then
@@ -488,6 +501,14 @@ _chain_state() { # family chain parent sumfile -> open|exit|blocked|none|inconsi
 	_hook_ok "$_c" filter "$3" "$2" || { echo inconsistent; return; }
 	_st=$(_ipt "$_c" -S "$2" 2>/dev/null | sed -n 's/.*--comment "\{0,1\}\(tsem:[a-z]*\)"\{0,1\}.*/\1/p' | sort -u)
 	# the split marker rule: this chain protects the listed devices only
+	# 1.7.0: the deny rules of TSEM_FWD (devices without Internet) are no state; their number must match the list, otherwise the chain is out of date
+	case $_st in *tsem:deny*) _st=$(printf '%s\n' "$_st" | grep -v '^tsem:deny$') ;; esac
+	if [ "$2" = TSEM_FWD ]; then
+		_dn_have=$(_ipt "$_c" -S "$2" 2>/dev/null | grep -c -- 'comment "\{0,1\}tsem:deny')
+		_dn_want=0
+		for _dn_m in $TSEM_DENY_MACS; do for _dn_l in $TSEM_LAN_IFACES; do _dn_want=$((_dn_want + 1)); done; done
+		[ "$_dn_have" -eq "$_dn_want" ] || { echo inconsistent; return; }
+	fi
 	_sc=all
 	case $_st in *tsem:scope*) _sc=split; _st=$(printf '%s\n' "$_st" | grep -v '^tsem:scope$') ;; esac
 	case $_st in
