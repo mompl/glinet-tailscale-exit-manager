@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+
+Fixed
+- **The public address (GUI card, Home Assistant sensors, `tsem egress`) was empty while the kill switch is closed** when the router's own resolver list names only an upstream the guard blocks (e.g. a private WAN resolver in `resolv.conf`; curl exit 6). The name is now resolved once through the local resolver (dnsmasq on 127.0.0.1) and the request repeated with `--resolve`. The leak test benefits too. Found on a GL-MT3000 after a Home Assistant restart; tested with stubs and read-only on that router (the request through the exit path works).
+
 ## 1.6.0
 
 Changed

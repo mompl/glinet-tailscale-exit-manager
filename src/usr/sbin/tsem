@@ -1682,6 +1682,19 @@ cmd_subnets() {
 	return 0
 }
 
+# _eg_fetch URL: curl the URL. While protected the router's own resolver list may name only an upstream the guard blocks
+# (resolv.conf with a private WAN resolver: curl exit 6 "could not resolve"). Then the name is resolved once through the
+# router's local resolver (dnsmasq on 127.0.0.1, which TSEM keeps working) and the request is repeated with --resolve.
+_eg_fetch() {
+	_ef_url=$1
+	${TSEM_CURL:-curl} -s -m 8 --max-filesize 8192 "$_ef_url" 2>/dev/null && return 0
+	_ef_h=${_ef_url#*://}; _ef_h=${_ef_h%%/*}; _ef_h=${_ef_h%%:*}
+	case $_ef_h in '' | *[!A-Za-z0-9.-]*) return 1 ;; esac
+	_ef_ip=$(${TSEM_NSLOOKUP:-nslookup} "$_ef_h" 127.0.0.1 2>/dev/null | sed -n 's/^Address[ 0-9]*: *\([0-9]*\.[0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' | tail -n 1)
+	[ -n "$_ef_ip" ] || return 1
+	${TSEM_CURL:-curl} -s -m 8 --max-filesize 8192 --resolve "$_ef_h:443:$_ef_ip" "$_ef_url" 2>/dev/null
+}
+
 # egress [--json] [--refresh]: the public address this router currently reaches the Internet with, asked from
 # myip.wtf (the only external service TSEM ever contacts, and only when this is called, e.g. by the GUI button).
 # Through an exit node this shows the exit node's address, in DIRECT mode the real one. The answer is untrusted text:
@@ -1698,7 +1711,7 @@ cmd_egress() {
 		[ -n "$_eg_ts" ] && [ $((_eg_now - _eg_ts)) -lt "$_eg_ttl" ] && [ $((_eg_now - _eg_ts)) -ge 0 ] && _eg_out=$(cat "$_eg_f")
 	fi
 	if [ -z "$_eg_out" ]; then
-		_eg_raw=$(${TSEM_CURL:-curl} -s -m 8 --max-filesize 8192 "${TSEM_EGRESS_URL:-https://myip.wtf/json}" 2>/dev/null) || _eg_raw=''
+		_eg_raw=$(_eg_fetch "${TSEM_EGRESS_URL:-https://myip.wtf/json}") || _eg_raw=''
 		_eg_get() { printf '%s\n' "$_eg_raw" | sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1 | tr -cd 'A-Za-z0-9 .,:_()/-' | cut -c1-80; }
 		_eg_ip=$(_eg_get YourFuckingIPAddress | tr -cd '0-9A-Fa-f.:')
 		if [ -n "$_eg_ip" ]; then

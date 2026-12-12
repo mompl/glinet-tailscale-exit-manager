@@ -368,7 +368,15 @@ test_api_egress_reads_the_public_address_sanitises_it_and_is_read_only() {
 	assert_eq failed false "$(api egress | jget result.ok | tr 'A-Z' 'a-z')"
 	# the method exists in the read ACL only
 	grep -q '"egress"' "$ROOT/src/usr/share/rpcd/acl.d/tsem.json" || fail "egress missing in the ACL"
-	unset TSEM_CURL TSEM_RUN_DIR
+	# 1.6.1: the router resolver is unreachable while protected (curl exit 6): the name is resolved through 127.0.0.1 and asked again
+	rm -f "$TSEM_RUN_DIR/egress"
+	printf '#!/bin/sh\ncase "$*" in *--resolve\\ myip.wtf:443:203.0.113.99*) echo "{ \\"YourFuckingIPAddress\\": \\"192.0.2.44\\" }" ;; *) exit 6 ;; esac\n' >"$T/curl-dns"; chmod +x "$T/curl-dns"
+	printf '#!/bin/sh\nprintf "Server:    127.0.0.1\\nAddress 1: 127.0.0.1 localhost\\n\\nName:      myip.wtf\\nAddress 1: 203.0.113.99\\n"\n' >"$T/nslookup-ok"; chmod +x "$T/nslookup-ok"
+	export TSEM_CURL=$T/curl-dns TSEM_NSLOOKUP=$T/nslookup-ok
+	assert_eq via_local_resolver "192.0.2.44" "$(api egress | jget result.ip)"
+	rm -f "$TSEM_RUN_DIR/egress"; printf '#!/bin/sh\nexit 1\n' >"$T/nslookup-bad"; chmod +x "$T/nslookup-bad"; export TSEM_NSLOOKUP=$T/nslookup-bad
+	assert_eq no_resolution_no_address false "$(api egress | jget result.ok | tr 'A-Z' 'a-z')"
+	unset TSEM_CURL TSEM_RUN_DIR TSEM_NSLOOKUP
 }
 
 _api_notify_setup() {
