@@ -9,6 +9,7 @@ _api_setup() {
 	printf '#!/bin/sh\nexec "%s" "%s/src/usr/sbin/tsem" "$@"\n' "$SH" "$ROOT" >"$T/bin/tsem"
 	chmod +x "$T/bin/tsem"
 	export TSEM_BIN=$T/bin/tsem
+	export TSEM_GLCLIENT_FILE=$T/no-gl-client TSEM_DHCP_CONFIG=$T/no-dhcp-config
 	export TSEM_CONF=$T/tsem.conf
 	unset TSEM_PRIMARY TSEM_SECONDARY
 	printf 'TSEM_PRIMARY=%s\nTSEM_SECONDARY=%s\n' "$P1" "$P2" >"$TSEM_CONF"
@@ -602,6 +603,26 @@ test_api_devices_lists_the_network_and_marks_the_split_list() {
 	case $_d in *aa:bb:cc:00:00:88*) fail "a neighbour of the uplink side must not be listed" ;; esac
 	case $_d in *aa:bb:cc:00:00:77*) fail "an incomplete neighbour entry (flags 0x0) must not be listed" ;; esac
 	unset TSEM_DHCP_LEASES TSEM_ARP_FILE
+}
+
+test_api_devices_names_come_from_the_client_list_and_static_hosts_when_no_lease_exists() {
+	# 1.7.2: after a reboot the lease file (RAM) is empty; the names the router keeps in /etc/config must still show
+	_api_setup
+	: >"$T/leases"
+	printf 'IP address       HW type     Flags       HW address            Mask     Device\n10.20.0.60       0x1         0x2         aa:bb:cc:00:01:01     *        br-lan\n10.20.0.61       0x1         0x2         aa:bb:cc:00:01:02     *        br-lan\n10.20.0.62       0x1         0x2         aa:bb:cc:00:01:03     *        br-lan\n10.20.0.63       0x1         0x2         aa:bb:cc:00:01:04     *        br-lan\n' >"$T/arp"
+	printf "config client\n\toption mac 'AA:BB:CC:00:01:01'\n\toption class 'camera'\n\toption alias 'Back Door PT2'\n\nconfig client\n\toption alias 'Lanna'\\\\''s Mac'\n\toption mac 'aa:bb:cc:00:01:02'\n" >"$T/glc"
+	printf "config host\n\toption mac 'AA:BB:CC:00:01:03'\n\toption ip '10.20.0.63'\n\toption tag 'Outlets Bed'\n\nconfig host\n\toption name 'ha-static'\n\toption tag 'ignored-tag'\n\toption mac 'AA:BB:CC:00:01:01'\n" >"$T/dhc"
+	export TSEM_DHCP_LEASES="$T/leases" TSEM_ARP_FILE="$T/arp" TSEM_GLCLIENT_FILE="$T/glc" TSEM_DHCP_CONFIG="$T/dhc"
+	_d=$(api devices | jget result.devices)
+	assert_contains alias "'mac': 'aa:bb:cc:00:01:01', 'name': '', 'label': 'Back Door PT2'" "$_d"
+	assert_contains alias_with_apostrophe "'mac': 'aa:bb:cc:00:01:02', 'name': '', 'label': \"Lanna's Mac\"" "$_d"
+	assert_contains static_host_tag "'mac': 'aa:bb:cc:00:01:03', 'name': '', 'label': 'Outlets Bed'" "$_d"
+	assert_contains none "'mac': 'aa:bb:cc:00:01:04', 'name': '', 'label': ''" "$_d"
+	# an own name (devices.conf) wins over the router's names
+	tsem device name aa:bb:cc:00:01:01 "My Camera" >/dev/null 2>&1
+	_d=$(api devices | jget result.devices)
+	assert_contains own_name_wins "'mac': 'aa:bb:cc:00:01:01', 'name': '', 'label': 'My Camera'" "$_d"
+	unset TSEM_DHCP_LEASES TSEM_ARP_FILE TSEM_GLCLIENT_FILE TSEM_DHCP_CONFIG
 }
 
 test_api_devices_without_any_source_is_an_empty_list() {

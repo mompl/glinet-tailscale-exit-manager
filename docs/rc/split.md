@@ -47,3 +47,7 @@ Which exit node: the same as in the exit mode, rank 1 of the list (primary), the
 - Serving as an exit node (`tsem serve on`) and the split mode exclude each other like serve and the exit mode do.
 - IPv6 is handled by the same rules (`ip6tables`, `ip -6 rule`) but only IPv4 is exercised in the namespace tests so far.
 - Home Assistant: the MQTT bridge (`tsem-mqtt`) has a *Mode* select for all four modes (EXIT, SPLIT, DIRECT, BLOCKED). The Home Assistant integration (API) shows SPLIT and BLOCKED in the *operating mode* sensor and counts SPLIT and DIRECT-with-a-list as reached; its mode switch only does EXIT (ON) and DIRECT (OFF) and shows SPLIT and BLOCKED as unknown.
+
+## Where the names come from (1.7.2)
+
+The tile shows, in this order: your own name from TSEM (pencil), the alias from the GL.iNet client list (`/etc/config/gl-client`), the name or tag of a static DHCP host (`/etc/config/dhcp`), the host name from the DHCP lease. The first three are stored in `/etc/config` and survive reboots and firmware updates; the lease file is in RAM and is empty after a reboot until the devices renew.

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2
+
+Fixed
+- **Device names were missing in the GUI after a reboot or firmware update** (camera tiles showed "no name"). The names came only from the DHCP lease file, which lives in RAM and is empty after a reboot until every device has renewed its lease. The names themselves were never lost: the GL.iNet client list (`/etc/config/gl-client`, `alias`) and static DHCP hosts (`/etc/config/dhcp`, `name`/`tag`) keep them. The device cards now use, in this order: your own name from TSEM (pencil) > the GL.iNet alias > the static DHCP name > the lease host name. Own names are unchanged and still win.
+
 ## 1.7.1
 
 Added
