@@ -92,7 +92,8 @@ do_subnets() {
 }
 
 do_egress() {
-	_j=$("$TSEM_BIN" egress --json --refresh 2>/dev/null)
+	_eg_a=""; [ "$(arg path)" != exit ] || _eg_a="--exit"
+	_j=$("$TSEM_BIN" egress --json --refresh $_eg_a 2>/dev/null)
 	case $_j in '{'*'}') printf '{"ok":true,"result":%s}\n' "$_j" ;; *) printf '{"ok":true,"result":{"ok":false,"reason":"unavailable"}}\n' ;; esac
 }
 
@@ -327,7 +328,7 @@ do_config_set() {
 case ${1:-} in
 list)
 	cat <<'JSON'
-{"status":{},"config_get":{},"nodes":{},"subnets":{},"egress":{},"leaktest":{},"report":{"days":"string"},"profile_list":{},"profile_use":{"name":"string","force":true},"profile_save":{"name":"string"},"profile_delete":{"name":"string"},"serve_set":{"enable":true,"confirm":true},"devices":{},"device_set":{"mac":"string","enable":true},"device_name":{"mac":"string","name":"string"},"deny_set":{"mac":"string","enable":true},"events":{},"diag":{},
+{"status":{},"config_get":{},"nodes":{},"subnets":{},"egress":{"path":"string"},"leaktest":{},"report":{"days":"string"},"profile_list":{},"profile_use":{"name":"string","force":true},"profile_save":{"name":"string"},"profile_delete":{"name":"string"},"serve_set":{"enable":true,"confirm":true},"devices":{},"device_set":{"mac":"string","enable":true},"device_name":{"mac":"string","name":"string"},"deny_set":{"mac":"string","enable":true},"events":{},"diag":{},
 "set_mode":{"mode":"string","source":"string","confirm":true,"duration":"string"},
 "set_failover":{"mode":"string","source":"string"},
 "failover_now":{},"notify_get":{},"notify_test":{},

@@ -416,3 +416,12 @@ test_status_reports_the_node_names_from_the_configuration_for_the_active_exit() 
 	assert_eq active_name exit-a "$(st active_exit_name)"
 	assert_eq json_name exit-a "$(tsem status --json | sed -n 's/.*"active_exit_name":"\([^"]*\)".*/\1/p')"
 }
+
+test_tick_prints_nothing_when_its_small_state_files_do_not_exist_yet() {
+	# 1.7.1: "can't open .../ts_grace: no such file" came every tick on a router that never restarted tailscaled
+	# (a failing "<file" redirect reports before a later 2>/dev/null applies)
+	go_exit
+	rm -f "$TSEM_RUN_DIR/ts_grace" "$TSEM_RUN_DIR/ts_hung" "$TSEM_RUN_DIR/hourly" "$TSEM_RUN_DIR/dnsup" "$TSEM_STATE_DIR/ts_rejuvenated" "$TSEM_STATE_DIR/history.alive" "$TSEM_STATE_DIR/report_last"
+	_e=$(tsem tick 2>&1 >/dev/null)
+	case $_e in *"can't open"* | *"No such file"* | *"cannot open"*) fail "a missing state file is reported on stderr: $_e" ;; esac
+}

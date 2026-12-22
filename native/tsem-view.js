@@ -173,7 +173,7 @@ var CSS = [
 return {
 	name: 'tsem',
 	data: function() {
-		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editCard: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', denymac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
+		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editCard: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressExit: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', denymac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
 	},
 	created: function() {
 		var self = this;
@@ -192,7 +192,7 @@ return {
 				self.status = r[0].status; self.events = r[1].events || []; self.loaded = true;
 				if (self.msgConn) { self.msg = ''; self.msgConn = false; }
 				/* a change made elsewhere (hardware switch, Home Assistant): refresh the address card if it is in use */
-				if (self.egress && !self.egressBusy && self.egress.key !== self.pathKey() && self.egressAuto !== self.pathKey() && Logic.describe(self.status, self.l).reachedOk) { self.egressAuto = self.pathKey(); self.checkEgress(); }
+				if ((self.egress || self.egressExit) && !self.egressBusy && (self.egress || self.egressExit).key !== self.pathKey() && self.egressAuto !== self.pathKey() && Logic.describe(self.status, self.l).reachedOk) { self.egressAuto = self.pathKey(); self.checkEgress(); }
 			}).catch(function(e) {
 				if (!retried) return self.refresh(true);
 				self.status = null; self.say(T('conn_lost', self.l) + ' (' + e.message + ')', true); self.msgConn = true; self.loaded = true;
@@ -399,12 +399,18 @@ return {
 		loadDiag: function() { var self = this; return self.call('diag').then(function(r) { self.diag = (r.diag || []).join('\n'); }).catch(function(e) { self.diag = String(e.message || e); }); },
 		/* public address as seen from outside (myip.wtf, asked by the router, only on this button) */
 		pathKey: function() { var t = this.status || {}; return [ t.mode, t.state, t.active_exit ].join('|'); },
-		checkEgress: function() {
+		/* which: 'direct' (the router itself), 'exit' (through the tunnel, the path of the exit-node devices) or nothing = every card that was already loaded (after a mode change) */
+		checkEgress: function(which) {
 			var self = this;
+			var todo = (which === 'direct' || which === 'exit') ? [ which ] : [ self.egressExit ? 'exit' : null, self.egress ? 'direct' : null ].filter(Boolean);
+			if (!todo.length) todo = [ 'direct' ];
 			self.egressBusy = true;
-			return self.call('egress').then(function(r) { self.egress = r.result || { ok: false }; self.egress.at = new Date().toLocaleTimeString(); self.egress.key = self.pathKey(); })
-				.catch(function() { self.egress = { ok: false, at: new Date().toLocaleTimeString() }; })
-				.then(function() { self.egressBusy = false; });
+			function one(p) {
+				var prop = p === 'exit' ? 'egressExit' : 'egress';
+				return self.call('egress', p === 'exit' ? { path: 'exit' } : undefined).then(function(r) { self[prop] = r.result || { ok: false }; self[prop].at = new Date().toLocaleTimeString(); self[prop].key = self.pathKey(); })
+					.catch(function() { self[prop] = { ok: false, at: new Date().toLocaleTimeString() }; });
+			}
+			return todo.reduce(function(pr, p) { return pr.then(function() { return one(p); }); }, Promise.resolve()).then(function() { self.egressBusy = false; });
 		},
 		download: function() {
 			var txt = [ 'TSEM report', new Date().toISOString(), '', JSON.stringify(this.status, null, 1), '', this.diag || '', '', (this.events || []).join('\n') ].join('\n');
@@ -588,20 +594,23 @@ return {
 		if (self.msg) kids.push(el('div', 'tsem-msg' + (self.msgBad ? ' tsem-msgbad' : ''), self.msg, { id: 'tsem-result' }));
 
 		kids.push(pathCard());
-		var eg = self.egress;
-		kids.push(card(T('egress_title', l), [
-			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn', attrs: { id: 'tsem-btn-egress', type: 'button', disabled: self.egressBusy ? 'disabled' : null }, on: { click: self.checkEgress } }, self.egressBusy ? T('egress_busy', l) : T('egress_btn', l)) ]),
+		function egressCard(eg, ex) {
+		return card(T(ex ? 'egress_title_exit' : 'egress_title', l), [
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn', attrs: { id: ex ? 'tsem-btn-egress-exit' : 'tsem-btn-egress', type: 'button', disabled: self.egressBusy ? 'disabled' : null }, on: { click: function() { self.checkEgress(ex ? 'exit' : 'direct'); } } }, self.egressBusy ? T('egress_busy', l) : T('egress_btn', l)) ]),
 			eg && eg.ok ? el('div', 'tsem-eg', [
-				el('div', '', [ el('div', 'tsem-fl', T('egress_ip', l)), el('div', 'tsem-eg-ip', eg.ip, { id: 'tsem-eg-ip' }) ]),
+				el('div', '', [ el('div', 'tsem-fl', T('egress_ip', l)), el('div', 'tsem-eg-ip', eg.ip, { id: ex ? 'tsem-eg-ip-exit' : 'tsem-eg-ip' }) ]),
 				el('div', '', [ el('div', 'tsem-fl', T('egress_loc', l)), el('div', 'tsem-fv', eg.location || '-') ]),
 				el('div', '', [ el('div', 'tsem-fl', T('egress_isp', l)), el('div', 'tsem-fv', eg.isp || '-') ]),
 				el('div', '', [ el('div', 'tsem-fl', T('egress_host', l)), el('div', 'tsem-fs', eg.hostname || '-') ]),
 				eg.tor ? el('div', '', [ el('div', 'tsem-fl', T('egress_tor', l)), el('div', 'tsem-fv', T('yes', l)) ]) : null,
 				el('div', '', [ el('div', 'tsem-fl', T('egress_when', l)), el('div', 'tsem-fs', eg.at || '') ])
-			]) : (eg ? el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', T('egress_fail', l)) ]) : null),
+			]) : (eg ? el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', T(eg.reason === 'no-exit' ? 'egress_noexit' : 'egress_fail', l)) ]) : null),
 			eg && eg.key && eg.key !== self.pathKey() ? el('div', 'tsem-msg', T('egress_stale', l)) : null,
-			ihint('egress', T('egress_hint', l))
-		], 'egress'));
+			ihint(ex ? 'egressx' : 'egress', T(ex ? 'egress_hint_exit' : 'egress_hint', l))
+		], ex ? 'egressx' : 'egress');
+		}
+		kids.push(egressCard(self.egressExit, true));
+		kids.push(egressCard(self.egress, false));
 		function fdur(s) { s = Number(s) || 0; var d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? (d + 'd ' + hh + 'h ' + m + 'm') : hh ? (hh + 'h ' + m + 'm') : m ? (m + 'm') : (s + 's'); }
 		var rp = self.rep;
 		kids.push(card(T('report', l), [

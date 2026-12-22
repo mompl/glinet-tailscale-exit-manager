@@ -50,7 +50,7 @@ var TEXTS = {
 		'st.BLOCKED': 'blocked (BLOCKED)', 'st.ERROR': 'error',
 		yes: 'yes', no: 'no',
 		hw_at_boot: 'Hardware switch at boot', hw_boot_last: 'Keep the last mode (only a moved switch counts)', hw_boot_switch: 'Switch position always wins', hw_hint: 'The switch has two positions: ON = EXIT (all devices use the exit node), OFF = SPLIT (only the devices on the list). The switch always wins: moving it sets EXIT or SPLIT at once, also out of DIRECT or BLOCKED, and after a reboot its position decides.', hw_boot_hint: 'After every reboot the firmware reports the switch position again. "Keep the last mode": a reboot never drops the protection by itself; a switch that was moved while the router was off is applied. "Switch position always wins": the position decides after every reboot, even if it contradicts the mode you set here (then a reboot can end in SPLIT).',
-		egress_title: 'Public address', egress_btn: 'Check now', egress_busy: 'Asking myip.wtf ...', egress_hint: 'Asks myip.wtf which address the Internet sees for this router. Only after a mode change and when you press the button. Through an exit node this is the exit node\'s address; in DIRECT mode it is your own.', egress_fail: 'No answer (BLOCKED, no Internet path, or the service is unreachable).', egress_ip: 'Address', egress_loc: 'Location', egress_isp: 'Provider', egress_host: 'Host name', egress_tor: 'Tor exit node', egress_when: 'Checked', egress_stale: 'The mode or exit node has changed since this check: press "Check now" again.',
+		egress_title: 'Public address, direct path', egress_title_exit: 'Public address, exit path', egress_noexit: 'No exit node is in use right now (DIRECT, BLOCKED or still connecting), so there is no exit path to measure.', egress_btn: 'Check now', egress_busy: 'Asking myip.wtf ...', egress_hint: 'The address the Internet sees when the router itself goes out directly, asked from myip.wtf. In DIRECT and SPLIT this is also the address of every device that is not on the exit path. Only after a mode change and when you press the button.', egress_hint_exit: 'The address the Internet sees through the exit node, measured over the tunnel interface. This is what all devices show in EXIT and what the devices on the list show in SPLIT. Only after a mode change and when you press the button.', egress_fail: 'No answer (BLOCKED, no Internet path, or the service is unreachable).', egress_ip: 'Address', egress_loc: 'Location', egress_isp: 'Provider', egress_host: 'Host name', egress_tor: 'Tor exit node', egress_when: 'Checked', egress_stale: 'The mode or exit node has changed since this check: press "Check now" again.',
 		reached_hint: 'Desired = what you chose. Reached = what the router has proven it is doing right now. They can differ for a moment.',
 		test_failover: 'Test: switch to the backup node', test_failover_hint: 'Moves traffic to the backup exit node right now, to test what happens when the primary fails. With automatic return on, it goes back to the primary once that is healthy again. Only available while the exit-node mode is on.',
 		nets_legend: 'Tap a network: green = stays reachable even when no exit node works, red = blocked. Then press Save.', nets_on: 'reachable', nets_off: 'blocked',
@@ -98,7 +98,7 @@ var TEXTS = {
 		'st.BLOCKED': 'gesperrt (BLOCKED)', 'st.ERROR': 'Fehler',
 		yes: 'ja', no: 'nein',
 		hw_at_boot: 'Hardware-Schalter beim Neustart', hw_boot_last: 'Letzten Modus behalten (nur ein bewegter Schalter z\u00e4hlt)', hw_boot_switch: 'Schalterstellung gewinnt immer', hw_hint: 'Der Schalter hat zwei Stellungen: AN = EXIT (alle Ger\u00e4te nutzen den Exit-Node), AUS = SPLIT (nur die Ger\u00e4te der Liste). Der Schalter gewinnt immer: bewegst du ihn, gilt sofort EXIT oder SPLIT, auch aus DIRECT oder BLOCKED, und nach einem Neustart entscheidet seine Stellung.', hw_boot_hint: 'Die Firmware meldet nach jedem Neustart die Schalterstellung erneut. "Letzten Modus behalten": ein Neustart hebt den Schutz nie von selbst auf; ein Schalter, der bei ausgeschaltetem Router bewegt wurde, wird umgesetzt. "Schalterstellung gewinnt immer": die Stellung entscheidet nach jedem Neustart, auch wenn sie dem hier gew\u00e4hlten Modus widerspricht (dann kann ein Neustart in SPLIT enden).',
-		egress_title: '\u00d6ffentliche Adresse', egress_btn: 'Jetzt pr\u00fcfen', egress_busy: 'Frage myip.wtf ...', egress_hint: 'Fragt myip.wtf, mit welcher Adresse das Internet diesen Router sieht. Nur nach einem Moduswechsel und wenn du den Knopf dr\u00fcckst. \u00dcber einen Exit-Node ist das die Adresse des Exit-Nodes, im DIRECT-Modus deine eigene.', egress_fail: 'Keine Antwort (BLOCKED, kein Internetweg oder der Dienst ist nicht erreichbar).', egress_ip: 'Adresse', egress_loc: 'Standort', egress_isp: 'Anbieter', egress_host: 'Hostname', egress_tor: 'Tor-Exit-Node', egress_when: 'Gepr\u00fcft', egress_stale: 'Der Modus oder Exit-Node hat sich seit dieser Pr\u00fcfung ge\u00e4ndert: bitte "Jetzt pr\u00fcfen" erneut dr\u00fccken.',
+		egress_title: '\u00d6ffentliche Adresse, direkter Weg', egress_title_exit: '\u00d6ffentliche Adresse, Exit-Weg', egress_noexit: 'Zurzeit ist kein Exit-Node im Einsatz (DIRECT, BLOCKED oder noch beim Verbinden), deshalb gibt es keinen Exit-Weg zu messen.', egress_btn: 'Jetzt pr\u00fcfen', egress_busy: 'Frage myip.wtf ...', egress_hint: 'Die Adresse, die das Internet sieht, wenn der Router selbst direkt ins Netz geht (gefragt bei myip.wtf). In DIRECT und SPLIT ist das auch die Adresse aller Ger\u00e4te, die nicht auf dem Exit-Weg sind. Nur nach einem Moduswechsel und wenn du den Knopf dr\u00fcckst.', egress_hint_exit: 'Die Adresse, die das Internet \u00fcber den Exit-Node sieht, gemessen \u00fcber die Tunnel-Schnittstelle. So erscheinen alle Ger\u00e4te in EXIT und die Ger\u00e4te auf der Liste in SPLIT. Nur nach einem Moduswechsel und wenn du den Knopf dr\u00fcckst.', egress_fail: 'Keine Antwort (BLOCKED, kein Internetweg oder der Dienst ist nicht erreichbar).', egress_ip: 'Adresse', egress_loc: 'Standort', egress_isp: 'Anbieter', egress_host: 'Hostname', egress_tor: 'Tor-Exit-Node', egress_when: 'Gepr\u00fcft', egress_stale: 'Der Modus oder Exit-Node hat sich seit dieser Pr\u00fcfung ge\u00e4ndert: bitte "Jetzt pr\u00fcfen" erneut dr\u00fccken.',
 		reached_hint: 'Gew\u00fcnscht = was du eingestellt hast. Erreicht = was der Router gerade nachweislich tut. Beides kann kurz auseinanderliegen.',
 		test_failover: 'Test: auf den Backup-Node wechseln', test_failover_hint: 'Schaltet den Verkehr sofort auf den Backup-Exit-Node, um den Ausfall des Prim\u00e4r-Nodes zu testen. Mit automatischer R\u00fcckkehr geht es zur\u00fcck, sobald der Prim\u00e4r-Node wieder gesund ist. Nur verf\u00fcgbar, solange der Exit-Node-Modus an ist.',
 		nets_legend: 'Netz antippen: gr\u00fcn = bleibt erreichbar, auch wenn kein Exit-Node funktioniert, rot = gesperrt. Danach Speichern dr\u00fccken.', nets_on: 'erreichbar', nets_off: 'gesperrt',
@@ -396,7 +396,7 @@ var CSS = [
 return {
 	name: 'tsem',
 	data: function() {
-		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editCard: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', denymac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
+		return { change: null, l: L.lang(), loaded: false, hintsOpen: {}, editMac: '', editCard: '', editName: '', status: null, config: {}, nodes: [], nets: [], events: [], diag: null, msg: '', msgBad: false, msgConn: false, busy: false, sel: { primary: '', secondary: '', failover: true, auto_return: true, mode_label: '', nets: [] }, egress: null, egressExit: null, egressBusy: false, egressAuto: '', timer: null, directFor: '', profiles: null, psel: '', pname: '', devices: null, dmac: '', denymac: '', rep: null, leak: null, leakBusy: false, notify: null, nsel: { kind: 'own', server: '', topic: '', token: '', fb_server: '', fb_token: '' } };
 	},
 	created: function() {
 		var self = this;
@@ -415,7 +415,7 @@ return {
 				self.status = r[0].status; self.events = r[1].events || []; self.loaded = true;
 				if (self.msgConn) { self.msg = ''; self.msgConn = false; }
 				/* a change made elsewhere (hardware switch, Home Assistant): refresh the address card if it is in use */
-				if (self.egress && !self.egressBusy && self.egress.key !== self.pathKey() && self.egressAuto !== self.pathKey() && Logic.describe(self.status, self.l).reachedOk) { self.egressAuto = self.pathKey(); self.checkEgress(); }
+				if ((self.egress || self.egressExit) && !self.egressBusy && (self.egress || self.egressExit).key !== self.pathKey() && self.egressAuto !== self.pathKey() && Logic.describe(self.status, self.l).reachedOk) { self.egressAuto = self.pathKey(); self.checkEgress(); }
 			}).catch(function(e) {
 				if (!retried) return self.refresh(true);
 				self.status = null; self.say(T('conn_lost', self.l) + ' (' + e.message + ')', true); self.msgConn = true; self.loaded = true;
@@ -622,12 +622,18 @@ return {
 		loadDiag: function() { var self = this; return self.call('diag').then(function(r) { self.diag = (r.diag || []).join('\n'); }).catch(function(e) { self.diag = String(e.message || e); }); },
 		/* public address as seen from outside (myip.wtf, asked by the router, only on this button) */
 		pathKey: function() { var t = this.status || {}; return [ t.mode, t.state, t.active_exit ].join('|'); },
-		checkEgress: function() {
+		/* which: 'direct' (the router itself), 'exit' (through the tunnel, the path of the exit-node devices) or nothing = every card that was already loaded (after a mode change) */
+		checkEgress: function(which) {
 			var self = this;
+			var todo = (which === 'direct' || which === 'exit') ? [ which ] : [ self.egressExit ? 'exit' : null, self.egress ? 'direct' : null ].filter(Boolean);
+			if (!todo.length) todo = [ 'direct' ];
 			self.egressBusy = true;
-			return self.call('egress').then(function(r) { self.egress = r.result || { ok: false }; self.egress.at = new Date().toLocaleTimeString(); self.egress.key = self.pathKey(); })
-				.catch(function() { self.egress = { ok: false, at: new Date().toLocaleTimeString() }; })
-				.then(function() { self.egressBusy = false; });
+			function one(p) {
+				var prop = p === 'exit' ? 'egressExit' : 'egress';
+				return self.call('egress', p === 'exit' ? { path: 'exit' } : undefined).then(function(r) { self[prop] = r.result || { ok: false }; self[prop].at = new Date().toLocaleTimeString(); self[prop].key = self.pathKey(); })
+					.catch(function() { self[prop] = { ok: false, at: new Date().toLocaleTimeString() }; });
+			}
+			return todo.reduce(function(pr, p) { return pr.then(function() { return one(p); }); }, Promise.resolve()).then(function() { self.egressBusy = false; });
 		},
 		download: function() {
 			var txt = [ 'TSEM report', new Date().toISOString(), '', JSON.stringify(this.status, null, 1), '', this.diag || '', '', (this.events || []).join('\n') ].join('\n');
@@ -811,20 +817,23 @@ return {
 		if (self.msg) kids.push(el('div', 'tsem-msg' + (self.msgBad ? ' tsem-msgbad' : ''), self.msg, { id: 'tsem-result' }));
 
 		kids.push(pathCard());
-		var eg = self.egress;
-		kids.push(card(T('egress_title', l), [
-			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn', attrs: { id: 'tsem-btn-egress', type: 'button', disabled: self.egressBusy ? 'disabled' : null }, on: { click: self.checkEgress } }, self.egressBusy ? T('egress_busy', l) : T('egress_btn', l)) ]),
+		function egressCard(eg, ex) {
+		return card(T(ex ? 'egress_title_exit' : 'egress_title', l), [
+			el('div', 'tsem-actions', [ h('button', { class: 'tsem-btn', attrs: { id: ex ? 'tsem-btn-egress-exit' : 'tsem-btn-egress', type: 'button', disabled: self.egressBusy ? 'disabled' : null }, on: { click: function() { self.checkEgress(ex ? 'exit' : 'direct'); } } }, self.egressBusy ? T('egress_busy', l) : T('egress_btn', l)) ]),
 			eg && eg.ok ? el('div', 'tsem-eg', [
-				el('div', '', [ el('div', 'tsem-fl', T('egress_ip', l)), el('div', 'tsem-eg-ip', eg.ip, { id: 'tsem-eg-ip' }) ]),
+				el('div', '', [ el('div', 'tsem-fl', T('egress_ip', l)), el('div', 'tsem-eg-ip', eg.ip, { id: ex ? 'tsem-eg-ip-exit' : 'tsem-eg-ip' }) ]),
 				el('div', '', [ el('div', 'tsem-fl', T('egress_loc', l)), el('div', 'tsem-fv', eg.location || '-') ]),
 				el('div', '', [ el('div', 'tsem-fl', T('egress_isp', l)), el('div', 'tsem-fv', eg.isp || '-') ]),
 				el('div', '', [ el('div', 'tsem-fl', T('egress_host', l)), el('div', 'tsem-fs', eg.hostname || '-') ]),
 				eg.tor ? el('div', '', [ el('div', 'tsem-fl', T('egress_tor', l)), el('div', 'tsem-fv', T('yes', l)) ]) : null,
 				el('div', '', [ el('div', 'tsem-fl', T('egress_when', l)), el('div', 'tsem-fs', eg.at || '') ])
-			]) : (eg ? el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', T('egress_fail', l)) ]) : null),
+			]) : (eg ? el('div', 'tsem-alert', [ icon('alert', 20), el('span', '', T(eg.reason === 'no-exit' ? 'egress_noexit' : 'egress_fail', l)) ]) : null),
 			eg && eg.key && eg.key !== self.pathKey() ? el('div', 'tsem-msg', T('egress_stale', l)) : null,
-			ihint('egress', T('egress_hint', l))
-		], 'egress'));
+			ihint(ex ? 'egressx' : 'egress', T(ex ? 'egress_hint_exit' : 'egress_hint', l))
+		], ex ? 'egressx' : 'egress');
+		}
+		kids.push(egressCard(self.egressExit, true));
+		kids.push(egressCard(self.egress, false));
 		function fdur(s) { s = Number(s) || 0; var d = Math.floor(s / 86400), hh = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? (d + 'd ' + hh + 'h ' + m + 'm') : hh ? (hh + 'h ' + m + 'm') : m ? (m + 'm') : (s + 's'); }
 		var rp = self.rep;
 		kids.push(card(T('report', l), [

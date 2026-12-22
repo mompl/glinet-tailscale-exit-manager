@@ -56,7 +56,7 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui
         case 'events': return s.events;
         case 'diag': return s.diag;
         case 'subnets': return s.subnets;
-        case 'egress': return s.egress;
+        case 'egress': return (p && p.path === 'exit' && (!s.status || !s.status.status || [ 'DIRECT', 'BLOCKED' ].indexOf(String(s.status.status.mode_label || s.status.status.mode || '').toUpperCase()) >= 0)) ? { ok: true, result: { ok: false, reason: 'no-exit', path: 'exit' } } : s.egress;
         case 'notify_get': return s.notify_get;
         case 'profile_list': return s.profile_list;
         case 'devices': return devs();

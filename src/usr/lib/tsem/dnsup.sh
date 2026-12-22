@@ -75,7 +75,7 @@ dnsup_tick() {
 	direct) dnsup_sync open; return 0 ;;
 	esac
 	_dt_n=$(now)
-	_dt_l=''; read -r _dt_l <"$TSEM_RUN_DIR/dnsup" 2>/dev/null || _dt_l=''
+	_dt_l=''; { read -r _dt_l <"$TSEM_RUN_DIR/dnsup"; } 2>/dev/null || _dt_l=''
 	if is_epoch "$_dt_l" && is_epoch "$_dt_n" && [ "$_dt_n" -ge "$_dt_l" ] && [ $((_dt_n - _dt_l)) -lt 30 ]; then return 0; fi
 	is_epoch "$_dt_n" && printf '%s\n' "$_dt_n" >"$TSEM_RUN_DIR/dnsup" 2>/dev/null
 	dnsup_sync exit

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.1
+
+Added
+- **Two public-address cards in the GUI**: "Public address, exit path" (measured through the tunnel interface: what the exit-node devices show) and "Public address, direct path" (the router itself). In SPLIT mode the old single card showed only the router's own address, which looked like a leak although the listed devices were leaving through the exit node. `tsem egress --exit [--json] [--refresh]`, API `egress` with `{"path":"exit"}`, answers carry `"path"`. See `docs/rc/public-address.md`.
+
+Fixed
+- **Log noise `can't open /var/run/tsem/ts_grace: no such file` every tick** (since 1.6.0, harmless): a failing `<file` redirect reports before a later `2>/dev/null` applies. The same pattern is fixed for the other small state files (`ts_hung`, `hourly`, `dnsup`, `ts_rejuvenated`, `history.alive`, `report_last`). New test: a tick prints nothing on stderr when these files do not exist.
+
 ## 1.7.0
 
 Added

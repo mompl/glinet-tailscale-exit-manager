@@ -13,7 +13,7 @@
 #   tsem teardown                                        remove ALL tsem rules (uninstall only)
 #   tsem verify-nodes                                    read-only: are the configured exit nodes the intended, approved, online nodes?
 #   tsem config get [--json] | set KEY=VALUE...          exit nodes and auto-return (validated, atomic; the only config writer for GUI/API)
-#   tsem egress [--json] [--refresh]                     public address seen from outside (asks myip.wtf, on demand)
+#   tsem egress [--json] [--refresh] [--exit]                   public address seen from outside (asks myip.wtf, on demand)
 #   tsem report [--days N] [--json] [--notify]           how long was the router in which mode (last N days, default 7), failovers, BLOCKED episodes, restarts
 #   tsem leaktest [--json]                               read-only: does the router's own traffic leave only the way it should? (address, IPv6, DNS, kill switch)
 #   tsem nodes [--json]                                  read-only: exit-capable tailnet peers and their role
@@ -216,7 +216,8 @@ _ts_restart_now() { # the restart itself; the guard is not touched
 	printf '%s\n' "$(($(now) + TS_GRACE))" >"$TSEM_RUN_DIR/ts_grace"
 }
 _ts_in_grace() {
-	_tg_u=''; read -r _tg_u <"$TSEM_RUN_DIR/ts_grace" 2>/dev/null || return 1
+	_tg_u=''; [ -r "$TSEM_RUN_DIR/ts_grace" ] || return 1 # (a failing "<file" redirect prints its error before a later 2>/dev/null applies: test first)
+	{ read -r _tg_u <"$TSEM_RUN_DIR/ts_grace"; } 2>/dev/null || return 1
 	_tg_n=$(now)
 	is_epoch "$_tg_u" && [ "$_tg_n" -lt "$_tg_u" ] && [ $((_tg_u - _tg_n)) -le "$TS_GRACE" ]
 }
@@ -231,7 +232,7 @@ _ts_watchdog() {
 	TSEM_SCAN_TRIES=1
 	_wd_n=$(now)
 	mkdir -p "$TSEM_RUN_DIR" 2>/dev/null
-	_wd_s=''; read -r _wd_s <"$TSEM_RUN_DIR/ts_hung" 2>/dev/null || _wd_s=''
+	_wd_s=''; { read -r _wd_s <"$TSEM_RUN_DIR/ts_hung"; } 2>/dev/null || _wd_s=''
 	if ! is_epoch "$_wd_s" || [ "$_wd_s" -gt "$_wd_n" ]; then
 		printf '%s\n' "$_wd_n" >"$TSEM_RUN_DIR/ts_hung"
 		log "tailscaled does not answer; restart after ${TSEM_TS_WATCHDOG}s"
@@ -277,7 +278,7 @@ _ts_memguard() {
 	[ "${_mg_h:-x}" = "$TSEM_TS_RSS_HOUR" ] || { rm -f "$TSEM_RUN_DIR/ts_bytes"; return 0; }
 	_mg_r=$(be_ts_rss)
 	is_uint "$_mg_r" && [ $((_mg_r / 1024)) -gt "$TSEM_TS_RSS_MAX" ] || return 0
-	_mg_l=''; read -r _mg_l <"$TSEM_STATE_DIR/ts_rejuvenated" 2>/dev/null || _mg_l=''
+	_mg_l=''; { read -r _mg_l <"$TSEM_STATE_DIR/ts_rejuvenated"; } 2>/dev/null || _mg_l=''
 	if is_epoch "$_mg_l" && [ "$_mg_l" -le "$_mg_n" ] && [ $((_mg_n - _mg_l)) -lt 72000 ]; then return 0; fi
 	_mg_b=$(be_ts_bytes)
 	is_uint "$_mg_b" || return 0
@@ -332,7 +333,7 @@ _boot_mark() {
 	is_epoch "$_bm_t" && [ "$_bm_t" -ge 1700000000 ] || return 0
 	mkdir -p "$TSEM_STATE_DIR" "$TSEM_RUN_DIR" 2>/dev/null
 	: >"$TSEM_RUN_DIR/booted"
-	_bm_a=''; read -r _bm_a <"$TSEM_STATE_DIR/history.alive" 2>/dev/null || _bm_a=''
+	_bm_a=''; { read -r _bm_a <"$TSEM_STATE_DIR/history.alive"; } 2>/dev/null || _bm_a=''
 	if is_epoch "$_bm_a" && [ "$_bm_a" -lt "$_bm_t" ]; then printf '%s|DOWN\n' "$_bm_a" >>"$(_hist_file)"; fi
 	printf '%s|BOOT\n' "$_bm_t" >>"$(_hist_file)"
 	printf '%s\n' "$_bm_t" >"$TSEM_STATE_DIR/history.alive" 2>/dev/null
@@ -351,7 +352,7 @@ _hist_note() { # old new: the state after this action; the first call after a bo
 # once an hour: remember that the controller is alive; once a week (only when the message setting lists the event "report"): send the report
 _hourly_tick() {
 	_ht_n=$(now)
-	_ht_l=''; read -r _ht_l <"$TSEM_RUN_DIR/hourly" 2>/dev/null || _ht_l=''
+	_ht_l=''; { read -r _ht_l <"$TSEM_RUN_DIR/hourly"; } 2>/dev/null || _ht_l=''
 	if is_epoch "$_ht_l" && [ "$_ht_n" -ge "$_ht_l" ] && [ $((_ht_n - _ht_l)) -lt 3600 ]; then return 0; fi
 	is_epoch "$_ht_n" && [ "$_ht_n" -ge 1700000000 ] || return 0
 	_boot_mark
@@ -360,7 +361,7 @@ _hourly_tick() {
 	printf '%s\n' "$_ht_n" >"$TSEM_STATE_DIR/history.alive" 2>/dev/null
 	_ht_c=${TSEM_NOTIFY_CONF:-/etc/tsem/notify.conf}
 	[ -r "$_ht_c" ] && grep -q '^NOTIFY_EVENTS=.*report' "$_ht_c" 2>/dev/null || return 0
-	_ht_r=''; read -r _ht_r <"$TSEM_STATE_DIR/report_last" 2>/dev/null || _ht_r=''
+	_ht_r=''; { read -r _ht_r <"$TSEM_STATE_DIR/report_last"; } 2>/dev/null || _ht_r=''
 	if ! is_epoch "$_ht_r" || [ "$_ht_r" -gt "$_ht_n" ]; then printf '%s\n' "$_ht_n" >"$TSEM_STATE_DIR/report_last" 2>/dev/null; return 0; fi
 	[ $((_ht_n - _ht_r)) -ge 604800 ] || return 0
 	printf '%s\n' "$_ht_n" >"$TSEM_STATE_DIR/report_last" 2>/dev/null
@@ -1725,23 +1726,32 @@ cmd_subnets() {
 # (resolv.conf with a private WAN resolver: curl exit 6 "could not resolve"). Then the name is resolved once through the
 # router's local resolver (dnsmasq on 127.0.0.1, which TSEM keeps working) and the request is repeated with --resolve.
 _eg_fetch() {
-	_ef_url=$1
-	${TSEM_CURL:-curl} -s -m 8 --max-filesize 8192 "$_ef_url" 2>/dev/null && return 0
+	_ef_url=$1 _ef_if=${2:-}
+	${TSEM_CURL:-curl} -s -m 8 ${_ef_if:+--interface "$_ef_if"} --max-filesize 8192 "$_ef_url" 2>/dev/null && return 0
 	_ef_h=${_ef_url#*://}; _ef_h=${_ef_h%%/*}; _ef_h=${_ef_h%%:*}
 	case $_ef_h in '' | *[!A-Za-z0-9.-]*) return 1 ;; esac
 	_ef_ip=$(${TSEM_NSLOOKUP:-nslookup} "$_ef_h" 127.0.0.1 2>/dev/null | sed -n 's/^Address[ 0-9]*: *\([0-9]*\.[0-9]*\.[0-9]*\.[0-9]*\).*/\1/p' | tail -n 1)
 	[ -n "$_ef_ip" ] || return 1
-	${TSEM_CURL:-curl} -s -m 8 --max-filesize 8192 --resolve "$_ef_h:443:$_ef_ip" "$_ef_url" 2>/dev/null
+	${TSEM_CURL:-curl} -s -m 8 ${_ef_if:+--interface "$_ef_if"} --max-filesize 8192 --resolve "$_ef_h:443:$_ef_ip" "$_ef_url" 2>/dev/null
 }
 
-# egress [--json] [--refresh]: the public address this router currently reaches the Internet with, asked from
+# egress [--json] [--refresh] [--exit]: the public address this router currently reaches the Internet with, asked from
 # myip.wtf (the only external service TSEM ever contacts, and only when this is called, e.g. by the GUI button).
 # Through an exit node this shows the exit node's address, in DIRECT mode the real one. The answer is untrusted text:
 # every field is reduced to a safe character set and length. Cached 60 s in the run dir (5 s for --refresh).
 cmd_egress() {
-	_eg_j=0 _eg_r=0
-	for _eg_a in "$@"; do case $_eg_a in --json) _eg_j=1 ;; --refresh) _eg_r=1 ;; esac; done
-	_eg_f=$TSEM_RUN_DIR/egress
+	_eg_j=0 _eg_r=0 _eg_x=0
+	for _eg_a in "$@"; do case $_eg_a in --json) _eg_j=1 ;; --refresh) _eg_r=1 ;; --exit) _eg_x=1 ;; esac; done
+	_eg_f=$TSEM_RUN_DIR/egress _eg_path=direct _eg_if=''
+	# --exit: ask through the tunnel interface, the path the exit-node devices take (in SPLIT the router itself goes direct, so the plain
+	# question answers for the router, not for the listed devices). Only while an exit node is really in use.
+	if [ "$_eg_x" -eq 1 ]; then
+		_eg_f=$TSEM_RUN_DIR/egress_exit _eg_path=exit _eg_if=$TSEM_TS_IFACE
+		case $(be_exit_get 2>/dev/null) in '' | none | pending | unavailable)
+			if [ "$_eg_j" -eq 1 ]; then printf '%s\n' '{"ok":false,"reason":"no-exit","path":"exit"}'; else echo "egress: no exit node is in use, there is no exit path to ask"; fi
+			return 1 ;;
+		esac
+	fi
 	_eg_now=$(now)
 	_eg_out=''
 	_eg_ttl=60; [ "$_eg_r" -eq 0 ] || _eg_ttl=5 # --refresh still answers from the cache within 5 s (no hammering of the service)
@@ -1750,18 +1760,18 @@ cmd_egress() {
 		[ -n "$_eg_ts" ] && [ $((_eg_now - _eg_ts)) -lt "$_eg_ttl" ] && [ $((_eg_now - _eg_ts)) -ge 0 ] && _eg_out=$(cat "$_eg_f")
 	fi
 	if [ -z "$_eg_out" ]; then
-		_eg_raw=$(_eg_fetch "${TSEM_EGRESS_URL:-https://myip.wtf/json}") || _eg_raw=''
+		_eg_raw=$(_eg_fetch "${TSEM_EGRESS_URL:-https://myip.wtf/json}" "$_eg_if") || _eg_raw=''
 		_eg_get() { printf '%s\n' "$_eg_raw" | sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" | head -n 1 | tr -cd 'A-Za-z0-9 .,:_()/-' | cut -c1-80; }
 		_eg_ip=$(_eg_get YourFuckingIPAddress | tr -cd '0-9A-Fa-f.:')
 		if [ -n "$_eg_ip" ]; then
 			_eg_tor=false; printf '%s\n' "$_eg_raw" | grep -q '"YourFuckingTorExit": *true' && _eg_tor=true
-			_eg_out=$(printf '{"ok":true,"ip":"%s","location":"%s","isp":"%s","country":"%s","country_code":"%s","hostname":"%s","tor":%s,"source":"myip.wtf","ts":%s}' \
-				"$_eg_ip" "$(_eg_get YourFuckingLocation)" "$(_eg_get YourFuckingISP)" "$(_eg_get YourFuckingCountry)" "$(_eg_get YourFuckingCountryCode)" "$(_eg_get YourFuckingHostname)" "$_eg_tor" "$_eg_now")
+			_eg_out=$(printf '{"ok":true,"ip":"%s","location":"%s","isp":"%s","country":"%s","country_code":"%s","hostname":"%s","tor":%s,"source":"myip.wtf","path":"%s","ts":%s}' \
+				"$_eg_ip" "$(_eg_get YourFuckingLocation)" "$(_eg_get YourFuckingISP)" "$(_eg_get YourFuckingCountry)" "$(_eg_get YourFuckingCountryCode)" "$(_eg_get YourFuckingHostname)" "$_eg_tor" "$_eg_path" "$_eg_now")
 			mkdir -p "$TSEM_RUN_DIR" 2>/dev/null; printf '%s\n' "$_eg_out" >"$_eg_f"
 			# while the kill switch is open the address is the router's own: keep it, the leak test compares the exit address with it
-			if [ "$(be_guard_get 2>/dev/null)" = open ]; then ( umask 077; printf '%s\n' "$_eg_ip" >"$TSEM_STATE_DIR/egress_direct.new" ) 2>/dev/null && mv -f "$TSEM_STATE_DIR/egress_direct.new" "$TSEM_STATE_DIR/egress_direct" 2>/dev/null; fi
+			if [ "$_eg_x" -eq 0 ] && [ "$(be_guard_get 2>/dev/null)" = open ]; then ( umask 077; printf '%s\n' "$_eg_ip" >"$TSEM_STATE_DIR/egress_direct.new" ) 2>/dev/null && mv -f "$TSEM_STATE_DIR/egress_direct.new" "$TSEM_STATE_DIR/egress_direct" 2>/dev/null; fi
 		else
-			_eg_out='{"ok":false,"reason":"unreachable"}'
+			_eg_out="{\"ok\":false,\"reason\":\"unreachable\",\"path\":\"$_eg_path\"}"
 		fi
 	fi
 	if [ "$_eg_j" -eq 1 ]; then printf '%s\n' "$_eg_out"

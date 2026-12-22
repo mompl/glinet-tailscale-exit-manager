@@ -61,7 +61,7 @@ No business logic is duplicated: the sentences (what is *reached*, what is only 
 
 ## 5. Not built (needs a decision; not in the controller's data today)
 
-The page shows the public address and its country on demand (the *Public address* card).
+The page shows the public address and its country on demand (the *Public address* card). Since 1.7.1 there are two cards, the exit path (through the tunnel) and the direct path (the router itself); see docs/rc/public-address.md.
 
 * **BLOCKED is selectable since 1.3** (the tile in the mode selection; the controller intent `blocked` stops all devices and the router). It is also still the fail-closed state EXIT falls into when no exit node is usable.
 * **DERP versus direct path, "last leak check" as a stored result, watchdog/recovery status, editing of failover intervals/timeouts/subnets.** The controller does not measure or expose these; editing the subnets or timings would be a new write path into the kill switch. Failover parameters and allowed subnets are shown read-only (`config_get.params`).

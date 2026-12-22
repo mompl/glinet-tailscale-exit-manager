@@ -379,6 +379,38 @@ test_api_egress_reads_the_public_address_sanitises_it_and_is_read_only() {
 	unset TSEM_CURL TSEM_RUN_DIR TSEM_NSLOOKUP
 }
 
+test_api_egress_exit_path_is_asked_through_the_tunnel_interface_and_kept_apart() {
+	_api_setup
+	export TSEM_RUN_DIR=$T/run TSEM_STATE_DIR=$T/state; mkdir -p "$TSEM_RUN_DIR" "$TSEM_STATE_DIR"
+	# a stand-in curl that answers per interface and records how it was called
+	printf '#!/bin/sh\necho "$*" >>"%s/curl.args"\ncase "$*" in *--interface\\ tailscale0*) echo "{ \\"YourFuckingIPAddress\\": \\"185.0.2.50\\", \\"YourFuckingCountryCode\\": \\"DE\\" }" ;; *) echo "{ \\"YourFuckingIPAddress\\": \\"203.0.113.7\\", \\"YourFuckingCountryCode\\": \\"ID\\" }" ;; esac\n' "$T" >"$T/curl-path"
+	chmod +x "$T/curl-path"; export TSEM_CURL=$T/curl-path
+	rm -f "$TSEM_MOCK_DIR/exit"
+	# no exit node in use: nothing is asked, and the reason says so
+	_o=$(api egress '{"path":"exit"}')
+	assert_eq noexit_ok false "$(printf '%s' "$_o" | jget result.ok)"
+	assert_eq noexit_reason no-exit "$(printf '%s' "$_o" | jget result.reason)"
+	[ ! -s "$T/curl.args" ] || fail "an exit-path request without an exit node must not ask the Internet"
+	# an exit node is in use: the exit path is asked through tailscale0, the direct path plainly
+	printf '%s\n' "$P1" >"$TSEM_MOCK_DIR/exit"
+	_o=$(api egress '{"path":"exit"}')
+	assert_eq exit_ip 185.0.2.50 "$(printf '%s' "$_o" | jget result.ip)"
+	assert_eq exit_path exit "$(printf '%s' "$_o" | jget result.path)"
+	_o=$(api egress)
+	assert_eq direct_ip 203.0.113.7 "$(printf '%s' "$_o" | jget result.ip)"
+	assert_eq direct_path direct "$(printf '%s' "$_o" | jget result.path)"
+	assert_eq one_interface_call 1 "$(grep -c -- '--interface tailscale0' "$T/curl.args")"
+	assert_eq two_calls 2 "$(wc -l <"$T/curl.args" | tr -d ' ')"
+	# the two answers are cached apart: asking again for the exit path does not return the direct address
+	assert_eq exit_cached 185.0.2.50 "$(api egress '{"path":"exit"}' | jget result.ip)"
+	# any value other than "exit" means the direct path (no way to smuggle an option through)
+	assert_eq other_value_is_direct 203.0.113.7 "$(api egress '{"path":"--interface eth0"}' | jget result.ip)"
+	# the exit measurement must never overwrite the baseline of the leak test (the router's own direct address)
+	[ ! -e "$TSEM_STATE_DIR/egress_direct" ] || [ "$(cat "$TSEM_STATE_DIR/egress_direct")" != 185.0.2.50 ] || fail "exit address written as the direct baseline"
+	rm -f "$TSEM_MOCK_DIR/exit"
+	unset TSEM_CURL TSEM_RUN_DIR TSEM_STATE_DIR
+}
+
 _api_notify_setup() {
 	_api_setup
 	printf '#!/bin/sh\nexec "%s" "%s/src/usr/sbin/tsem-notify" "$@"\n' "$SH" "$ROOT" >"$T/bin/tsem-notify"; chmod +x "$T/bin/tsem-notify"

@@ -168,6 +168,21 @@ async function main() {
 	assert.ok(/203\.0\.113\.7/.test(text(find(m.tree(), 'tsem-eg-ip'))), 'public address is shown');
 	assert.ok(/Bonn, Germany/.test(text(m.tree())) && /Example ISP/.test(text(m.tree())), 'location and provider are shown');
 
+	// ---------- 1.7.1: a second card measures the exit path (through the tunnel), the first one stays the router's direct path
+	assert.ok(find(m.tree(), 'tsem-btn-egress-exit'), 'the exit-path card has its own button');
+	assert.ok(!find(m.tree(), 'tsem-eg-ip-exit'), 'nothing is shown on the exit-path card before it is asked');
+	fs.rmSync(mock + '/exit', { force: true });
+	requests.length = 0;
+	await click(m.tree, 'tsem-btn-egress-exit'); await settle();
+	assert.deepStrictEqual(JSON.parse(requests[0].opts.body).params[3], { m: 'egress', p: { path: 'exit' } });
+	assert.ok(!find(m.tree(), 'tsem-eg-ip-exit'), 'no exit node in use: no address on the exit-path card');
+	assert.ok(/no exit node is in use/i.test(text(m.tree())), 'and it says why');
+	fs.writeFileSync(mock + '/exit', '100.64.0.9\n');
+	await click(m.tree, 'tsem-btn-egress-exit'); await settle();
+	assert.ok(/203\.0\.113\.7/.test(text(find(m.tree(), 'tsem-eg-ip-exit'))), 'with an exit node the exit-path card shows its address');
+	assert.ok(/203\.0\.113\.7/.test(text(find(m.tree(), 'tsem-eg-ip'))), 'the direct-path card is untouched');
+	fs.rmSync(mock + '/exit', { force: true });
+
 	// ---------- diagnostics + report: no secrets
 	await click(m.tree, 'tsem-btn-diag'); await settle();
 	const diag = text(find(m.tree(), 'tsem-diag'));
@@ -176,7 +191,7 @@ async function main() {
 	m.stop();
 
 	// ---------- a mode change asks for the public address by itself (about 5 s later, when the new path is reached)
-	m.vm.egress = null; requests.length = 0;
+	m.vm.egress = null; m.vm.egressExit = null; requests.length = 0;
 	await click(m.tree, 'tsem-btn-direct'); await settle();
 	await new Promise(r => setTimeout(r, 5600));
 	assert.ok(requests.some(r => JSON.parse(r.opts.body).params[3].m === 'egress'), 'the public address is requested after a mode change');
