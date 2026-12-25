@@ -295,6 +295,26 @@ _ts_memguard() {
 	_ts_restart_now
 	WD_HOLD=1
 }
+# 1.7.3: a tailscaled that is large AND leaves the router short of memory is restarted at once, at any hour and also while traffic flows:
+# a planned restart costs a few seconds, the kernel's OOM kill took the tunnel (and, with it, the whole split list) down for minutes.
+# Both limits must be crossed (TSEM_TS_RSS_HARD MB used by tailscaled, less than TSEM_TS_MEM_LOW MB available), at most once an hour.
+_ts_memhard() {
+	[ "$TSEM_TS_RSS_HARD" -gt 0 ] || return 0
+	_mh_r=$(be_ts_rss)
+	is_uint "$_mh_r" && [ $((_mh_r / 1024)) -gt "$TSEM_TS_RSS_HARD" ] || return 0
+	_mh_a=$(awk '$1 == "MemAvailable:" { print int($2 / 1024); exit }' "${TSEM_PROC:-/proc}/meminfo" 2>/dev/null)
+	is_uint "$_mh_a" && [ "$_mh_a" -lt "$TSEM_TS_MEM_LOW" ] || return 0
+	_mh_n=$(now)
+	is_epoch "$_mh_n" && [ "$_mh_n" -ge 1700000000 ] || return 0
+	_mh_l=''; { read -r _mh_l <"$TSEM_RUN_DIR/ts_memhard"; } 2>/dev/null || _mh_l=''
+	if is_epoch "$_mh_l" && [ "$_mh_l" -le "$_mh_n" ] && [ $((_mh_n - _mh_l)) -lt 3600 ]; then return 0; fi
+	mkdir -p "$TSEM_RUN_DIR" 2>/dev/null
+	printf '%s\n' "$_mh_n" >"$TSEM_RUN_DIR/ts_memhard"
+	log "tailscaled uses $((_mh_r / 1024)) MB and only $_mh_a MB are available: restarting it before the kernel kills it (the guard stays as it is)"
+	_incident tailscale-memory-low
+	_ts_restart_now
+	WD_HOLD=1
+}
 # the tick while WD_HOLD=1: keep the selected node and the guard, report DEGRADED instead of healthy, try nothing that needs tailscaled
 _tick_hold() { # intent seq
 	lock_acquire
@@ -491,6 +511,7 @@ cmd_tick() {
 	fi
 
 	_ts_watchdog # outside the lock
+	[ "$WD_HOLD" = 1 ] || _ts_memhard
 	[ "$WD_HOLD" = 1 ] || _ts_memguard
 	if [ "$WD_HOLD" = 1 ]; then _tick_hold "$_seq0"; return $?; fi
 	_probe_round # outside the lock
@@ -1000,6 +1021,37 @@ dns_unspec_local() {
 _st_pass() { echo "PASS $1: $2"; }
 _st_warn() { echo "WARN $1: $2"; _st_w=$((_st_w + 1)); }
 _st_fail() { echo "FAIL $1: $2"; _st_f=$((_st_f + 1)); }
+_st_hwswitch() {
+	# F04: the hardware switch only reaches tsem if the firmware's handler runs OUR hook. The installed file must be the
+	# tsem hook (marker line) and executable (GL's handler logs "can't be exec" otherwise). Which function the firmware
+	# runs for the toggle button is a firmware setting: shown, and only warned about, never changed here.
+	_hk=${TSEM_GL_SWITCH_DIR:-/etc/gl-switch.d}/tailscale-de.sh
+	if [ -e "$_hk" ]; then
+		if grep -q 'tsem-switch-hook' "$_hk" 2>/dev/null && [ -x "$_hk" ]; then
+			_st_pass hw-hook "$_hk is the tsem hook and executable"
+		else
+			_st_fail hw-hook "$_hk exists but is not the (executable) tsem hook: switch events do not reach tsem (install.sh replaces it by default)"
+		fi
+		if command -v uci >/dev/null 2>&1; then
+			_hf=$(uci -q get switch-button.@main[0].func 2>/dev/null)
+			case $_hf in
+			'')
+				# 1.7.3: a model without a toggle button (GL-E5800) has an empty switch-button section (or none): nothing to select, so nothing to warn about
+				if [ -z "$(uci -q show switch-button 2>/dev/null | sed 1d | head -n 1)" ]; then _st_pass hw-select "no toggle button configured on this model (empty switch-button section): modes are set in the GUI, CLI or Home Assistant"
+				else _st_warn hw-select "toggle-button function not readable via uci (switch-button.@main[0].func): select the custom function in the GL web UI (Toggle button) and check with the acceptance step hw.event"; fi ;;
+			tailscale-de | tailscale-de.sh) _st_pass hw-select "the firmware runs tailscale-de for the toggle button" ;;
+			*) _st_warn hw-select "the firmware runs '$_hf' for the toggle button, not tailscale-de: the hook is never called (GL web UI: Toggle button)" ;;
+			esac
+		fi
+	else
+		# no hook installed. A router WITHOUT a hardware switch is a normal, supported setup (modes via GUI, CLI, Home Assistant).
+		if [ -d "${TSEM_GL_SWITCH_DIR:-/etc/gl-switch.d}" ] || [ -e "${TSEM_SWITCH_CONF:-/etc/config/switch-button}" ]; then
+			_st_warn hw-switch "the firmware supports a toggle button but the tsem hook is not installed: the switch does nothing (re-run install.sh without --keep-gl-hook), or ignore this if you do not use the switch"
+		else
+			_st_pass hw-switch "no hardware switch on this router (optional): the mode is set by the GUI, the CLI or Home Assistant"
+		fi
+	fi
+}
 
 cmd_selftest() {
 	_st_f=0 _st_w=0
@@ -1077,32 +1129,7 @@ cmd_selftest() {
 		if [ -d "/sys/class/net/$_l" ] || ip link show dev "$_l" >/dev/null 2>&1; then _st_pass "iface-$_l" present; else _st_fail "iface-$_l" "not found"; fi
 	done
 	if [ -d "/sys/class/net/$TSEM_TS_IFACE" ] || ip link show dev "$TSEM_TS_IFACE" >/dev/null 2>&1; then _st_pass "iface-$TSEM_TS_IFACE" present; else _st_warn "iface-$TSEM_TS_IFACE" "not found (tailscaled stopped?)"; fi
-	# F04: the hardware switch only reaches tsem if the firmware's handler runs OUR hook. The installed file must be the
-	# tsem hook (marker line) and executable (GL's handler logs "can't be exec" otherwise). Which function the firmware
-	# runs for the toggle button is a firmware setting: shown, and only warned about, never changed here.
-	_hk=${TSEM_GL_SWITCH_DIR:-/etc/gl-switch.d}/tailscale-de.sh
-	if [ -e "$_hk" ]; then
-		if grep -q 'tsem-switch-hook' "$_hk" 2>/dev/null && [ -x "$_hk" ]; then
-			_st_pass hw-hook "$_hk is the tsem hook and executable"
-		else
-			_st_fail hw-hook "$_hk exists but is not the (executable) tsem hook: switch events do not reach tsem (install.sh replaces it by default)"
-		fi
-		if command -v uci >/dev/null 2>&1; then
-			_hf=$(uci -q get switch-button.@main[0].func 2>/dev/null)
-			case $_hf in
-			'') _st_warn hw-select "toggle-button function not readable via uci (switch-button.@main[0].func): select the custom function in the GL web UI (Toggle button) and check with the acceptance step hw.event" ;;
-			tailscale-de | tailscale-de.sh) _st_pass hw-select "the firmware runs tailscale-de for the toggle button" ;;
-			*) _st_warn hw-select "the firmware runs '$_hf' for the toggle button, not tailscale-de: the hook is never called (GL web UI: Toggle button)" ;;
-			esac
-		fi
-	else
-		# no hook installed. A router WITHOUT a hardware switch is a normal, supported setup (modes via GUI, CLI, Home Assistant).
-		if [ -d "${TSEM_GL_SWITCH_DIR:-/etc/gl-switch.d}" ] || [ -e "${TSEM_SWITCH_CONF:-/etc/config/switch-button}" ]; then
-			_st_warn hw-switch "the firmware supports a toggle button but the tsem hook is not installed: the switch does nothing (re-run install.sh without --keep-gl-hook), or ignore this if you do not use the switch"
-		else
-			_st_pass hw-switch "no hardware switch on this router (optional): the mode is set by the GUI, the CLI or Home Assistant"
-		fi
-	fi
+	_st_hwswitch
 	# F05: without the boot links nothing installs the kill switch after a reboot (RC5 hardware finding: no /etc/rc.d/S18tsem)
 	_ini=${TSEM_INITD:-/etc/init.d} _rcd=${TSEM_RC_D:-/etc/rc.d}
 	if [ -x "$_ini/tsem" ]; then

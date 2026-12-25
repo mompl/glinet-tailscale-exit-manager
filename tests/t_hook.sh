@@ -280,3 +280,31 @@ test_hw_at_boot_is_a_validated_setting() {
 	tsem config set TSEM_HW_AT_BOOT=last >/dev/null || fail "last refused"
 	assert_eq stored last "$(tsem hw-policy)"
 }
+
+# 1.7.3: the selftest must not ask for a toggle-button function on a model that has no toggle button (GL-E5800)
+_hw_select_line() { # $1 = what `uci show switch-button` prints, $2 = what `uci get ...func` prints
+	mkdir -p "$T/sw" "$T/ubin"
+	printf '#!/bin/sh\n# tsem-switch-hook\n' >"$T/sw/tailscale-de.sh"; chmod +x "$T/sw/tailscale-de.sh"
+	printf '#!/bin/sh\ncase "$*" in *"get switch-button"*) printf "%%s" "$UCI_FUNC" ;; *"show switch-button"*) printf "%%s" "$UCI_SHOW" ;; esac\n' >"$T/ubin/uci"; chmod +x "$T/ubin/uci"
+	# the selftest itself needs the real firewall backend: run only its hardware-switch check, taken out of the script
+	(
+		_st_w=0 _st_f=0
+		eval "$(sed -n '/^_st_pass() {/,/^_st_fail() {/p;/^_st_hwswitch() {/,/^}/p' "$ROOT/src/usr/sbin/tsem")"
+		UCI_SHOW=$1 UCI_FUNC=$2 PATH=$T/ubin:$PATH TSEM_GL_SWITCH_DIR=$T/sw _st_hwswitch 2>&1 | grep -E "hw-select" | head -n 1
+	)
+}
+test_selftest_has_no_hw_select_warning_on_a_model_without_toggle_button() {
+	_o=$(_hw_select_line "$(printf 'switch-button.@main[0]=main\n')" "")
+	assert_contains pass "PASS" "$_o"
+	case $_o in *WARN*) fail "warned on a model without a toggle button: $_o" ;; esac
+	_o=$(_hw_select_line "" "")
+	assert_contains no_config_pass "PASS" "$_o"
+}
+test_selftest_still_warns_when_the_toggle_button_has_no_function_selected() {
+	_o=$(_hw_select_line "$(printf 'switch-button.@main[0]=main\nswitch-button.@main[0].enable=1\n')" "")
+	assert_contains warn "WARN" "$_o"
+}
+test_selftest_passes_and_warns_by_the_selected_toggle_button_function() {
+	assert_contains ok "PASS" "$(_hw_select_line "$(printf 'switch-button.@main[0]=main\nswitch-button.@main[0].func=tailscale-de\n')" "tailscale-de")"
+	assert_contains other "WARN" "$(_hw_select_line "$(printf 'switch-button.@main[0]=main\nswitch-button.@main[0].func=vpn\n')" "vpn")"
+}

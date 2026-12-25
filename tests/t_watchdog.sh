@@ -158,3 +158,60 @@ test_mem_never_while_traffic_flows_when_small_at_other_hours_or_off() {
 	unset TSEM_TS_RSS_MAX; _later 7200; tk 1; _later 20; tk 1
 	assert_eq "06:00" 0 "$(_restarts)"
 }
+
+# 1.7.3: a large tailscaled on a router that is short of memory is restarted at once (not only in the quiet hour, not only when idle)
+_meminfo() { mkdir -p "$T/proc"; printf 'MemTotal:  490000 kB\nMemAvailable: %s kB\n' "$1" >"$T/proc/meminfo"; export TSEM_PROC=$T/proc; }
+
+test_mem_hard_restarts_a_large_tailscaled_at_once_when_memory_is_short() {
+	go_exit
+	_s=$(ev_seq)
+	_meminfo 40000
+	echo 215040 >"$TSEM_MOCK_DIR/ts_rss"
+	echo 99999999 >"$TSEM_MOCK_DIR/ts_bytes"
+	tk 1
+	assert_eq "restarted at once, traffic or not" 1 "$(_restarts)"
+	assert_contains incident "|tailscale-memory-low|" "$(_inc)"
+	assert_never_open_after "$_s"
+	_later 60; tk 1; _later 60; tk 1
+	assert_eq "not again within the hour" 1 "$(_restarts)"
+	_later 3700; tk 1
+	assert_eq "again after an hour if it is still large and memory short" 2 "$(_restarts)"
+}
+
+test_mem_hard_leaves_alone_what_is_small_what_has_memory_to_spare_and_when_off() {
+	go_exit
+	_meminfo 40000; echo 102400 >"$TSEM_MOCK_DIR/ts_rss"; tk 1
+	assert_eq "small tailscaled" 0 "$(_restarts)"
+	_meminfo 300000; echo 215040 >"$TSEM_MOCK_DIR/ts_rss"; _later 20; tk 1
+	assert_eq "memory to spare" 0 "$(_restarts)"
+	_meminfo 40000; export TSEM_TS_RSS_HARD=0; _later 20; tk 1
+	assert_eq "off" 0 "$(_restarts)"
+}
+
+# the real restart (backend_ipt) with a fake init script and a fake pidof: stop, wait for the old process, then start
+_fake_restart_setup() {
+	mkdir -p "$T/fb"; : >"$T/fb/log"
+	printf '#!/bin/sh\nif [ -r "%s/fb/pid" ] && kill -0 "$(cat "%s/fb/pid")" 2>/dev/null; then cat "%s/fb/pid"; else exit 1; fi\n' "$T" "$T" "$T" >"$T/fb/pidof"
+	printf '#!/bin/sh\necho "$1" >>"%s/fb/log"\ncase "$1" in stop) [ -e "%s/fb/stubborn" ] || { kill -9 "$(cat "%s/fb/pid")" 2>/dev/null; sleep 1; } ;; esac\n' "$T" "$T" "$T" >"$T/fb/init"
+	chmod +x "$T/fb/pidof" "$T/fb/init"
+	sleep 300 & echo $! >"$T/fb/pid"
+}
+_fake_restart() { ( PATH=$T/fb:$PATH; export PATH TSEM_TS_INIT=$T/fb/init TSEM_TS_STOP_WAIT=2; . "$ROOT/src/usr/lib/tsem/backend_ipt.sh" >/dev/null 2>&1; be_ts_restart ); }
+
+test_restart_stops_the_old_tailscaled_before_the_new_one_starts() {
+	_fake_restart_setup
+	_p=$(cat "$T/fb/pid")
+	_fake_restart
+	assert_eq "stop, then start" "stop start" "$(tr '\n' ' ' <"$T/fb/log" | sed 's/ $//')"
+	kill -0 "$_p" 2>/dev/null && { kill -9 "$_p" 2>/dev/null; fail "old process still alive"; }
+	return 0
+}
+
+test_restart_kills_an_old_tailscaled_that_ignores_the_stop_before_starting() {
+	_fake_restart_setup
+	_p=$(cat "$T/fb/pid"); : >"$T/fb/stubborn"
+	_fake_restart
+	assert_eq "stop, then start" "stop start" "$(tr '\n' ' ' <"$T/fb/log" | sed 's/ $//')"
+	if kill -0 "$_p" 2>/dev/null; then kill -9 "$_p" 2>/dev/null; fail "the stubborn process was not killed"; fi
+	return 0
+}

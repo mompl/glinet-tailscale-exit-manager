@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.3
+
+Fixed
+- **tailscaled could be killed by the kernel (out of memory) on a small router** (seen on a GL-MT3000: tailscaled at 216 MB on a 490 MB router, the exit tunnel and the whole split list were down for about 15 minutes). A `tailscaled` that uses more than `TSEM_TS_RSS_HARD` MB (default 200) while fewer than `TSEM_TS_MEM_LOW` MB (default 60) are available is now restarted at once, at any hour and also while traffic flows, at most once an hour (0 turns it off). A planned restart costs a few seconds.
+- **The watchdog restart no longer lets the new `tailscaled` start while the old, large one is still in memory:** the old process is stopped first (SIGKILL after 8 seconds), then the new one is started.
+- `tsem selftest` no longer warns `hw-select` on a model without a toggle button (GL-E5800, GL-X3000: empty `switch-button` section). A section with options but no function, or a different function, still warns.
+
 ## 1.7.2
 
 Fixed

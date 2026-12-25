@@ -649,15 +649,24 @@ be_ts_alive() {
 	pidof tailscaled >/dev/null 2>&1 || return 2
 	return 1
 }
-# a hung process ignores SIGTERM often enough: restart through the init script, then kill the old process if it is still there
+# a hung process ignores SIGTERM often enough. 1.7.3: stop first, wait for the old process (SIGKILL after 8 s), then start: restarting
+# in one step let the new tailscaled start while the old, large one was still in memory (seen on a GL-MT3000: out of memory, killed).
 be_ts_restart() {
 	_tr_old=$(pidof tailscaled 2>/dev/null)
-	_tmo 60 "${TSEM_TS_INIT:-/etc/init.d/tailscale}" restart >/dev/null 2>&1 9>&-
-	_tr_rc=$?
-	for _tr_p in $_tr_old; do
-		case " $(pidof tailscaled 2>/dev/null) " in *" $_tr_p "*) kill -9 "$_tr_p" 2>/dev/null; _tr_rc=0 ;; esac
+	_tmo 30 "${TSEM_TS_INIT:-/etc/init.d/tailscale}" stop >/dev/null 2>&1 9>&-
+	_tr_w=0
+	while [ "$_tr_w" -lt "${TSEM_TS_STOP_WAIT:-8}" ]; do
+		_tr_left=''
+		for _tr_p in $_tr_old; do
+			case " $(pidof tailscaled 2>/dev/null) " in *" $_tr_p "*) _tr_left="$_tr_left $_tr_p" ;; esac
+		done
+		[ -n "$_tr_left" ] || break
+		sleep 1
+		_tr_w=$((_tr_w + 1))
 	done
-	return "$_tr_rc"
+	for _tr_p in $_tr_left; do kill -9 "$_tr_p" 2>/dev/null; done
+	[ -z "$_tr_left" ] || sleep 1
+	_tmo 60 "${TSEM_TS_INIT:-/etc/init.d/tailscale}" start >/dev/null 2>&1 9>&-
 }
 
 be_exit_set() {
